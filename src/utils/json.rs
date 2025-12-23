@@ -4,7 +4,7 @@
  * Model: Anthropic Claude 3.5 Sonnet
  * Generation timestamp: 2024-12-19T10:30:00Z
  * Context: JSON utilities for sportball-sidecar-rust
- * 
+ *
  * Technical details:
  * - LLM: Claude 3.5 Sonnet (2024-10-22)
  * - IDE: Cursor (cursor.sh)
@@ -12,7 +12,6 @@
  * - Code style: Rust idiomatic with comprehensive error handling
  * - Dependencies: serde, anyhow
  */
-
 use anyhow::Result;
 use serde_json::Value;
 
@@ -31,10 +30,8 @@ impl JsonUtils {
                 Value::Object(serializable_map)
             }
             Value::Array(arr) => {
-                let serializable_arr: Vec<Value> = arr
-                    .iter()
-                    .map(|val| Self::make_serializable(val))
-                    .collect();
+                let serializable_arr: Vec<Value> =
+                    arr.iter().map(Self::make_serializable).collect();
                 Value::Array(serializable_arr)
             }
             _ => value.clone(),
@@ -71,9 +68,7 @@ impl JsonUtils {
 
     /// Get file size estimate for JSON value
     pub fn estimate_size(value: &Value) -> usize {
-        serde_json::to_string(value)
-            .map(|s| s.len())
-            .unwrap_or(0)
+        serde_json::to_string(value).map(|s| s.len()).unwrap_or(0)
     }
 
     /// Merge two JSON values, with the second taking precedence
@@ -82,10 +77,10 @@ impl JsonUtils {
             (Value::Object(base_map), Value::Object(overlay_map)) => {
                 let mut result = base_map.clone();
                 for (key, value) in overlay_map {
-                    result.insert(key.clone(), Self::merge_values(
-                        result.get(key).unwrap_or(&Value::Null),
-                        value
-                    ));
+                    result.insert(
+                        key.clone(),
+                        Self::merge_values(result.get(key).unwrap_or(&Value::Null), value),
+                    );
                 }
                 Value::Object(result)
             }

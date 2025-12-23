@@ -1,10 +1,11 @@
+use crate::sidecar::formats::{FormatManager, SidecarFormat};
 /**
  * This code written by Claude Sonnet 4 (claude-3-5-sonnet-20241022)
  * Generated via Cursor IDE (cursor.sh) with AI assistance
  * Model: Anthropic Claude 3.5 Sonnet
  * Generation timestamp: 2024-12-19T10:30:00Z
  * Context: Core sidecar manager implementation
- * 
+ *
  * Technical details:
  * - LLM: Claude 3.5 Sonnet (2024-10-22)
  * - IDE: Cursor (cursor.sh)
@@ -12,18 +13,16 @@
  * - Code style: Rust idiomatic with comprehensive error handling
  * - Dependencies: tokio, serde, rayon, anyhow
  */
-
 use crate::sidecar::types::{
-    SidecarInfo, OperationType, SidecarError, StatisticsResult, SymlinkInfo
+    OperationType, SidecarError, SidecarInfo, StatisticsResult, SymlinkInfo,
 };
-use crate::sidecar::formats::{SidecarFormat, FormatManager};
 use anyhow::Result;
+use chrono::Utc;
+use serde_json::Value;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use tokio::fs;
 use walkdir::WalkDir;
-use chrono::Utc;
-use serde_json::Value;
 
 /// Core sidecar manager for handling sidecar files in multiple formats.
 /// Sidecars are operation-agnostic and can store any dictionary data with any key.
@@ -38,8 +37,12 @@ impl SidecarManager {
     pub fn new() -> Self {
         Self {
             image_extensions: vec![
-                "jpg".to_string(), "jpeg".to_string(), "png".to_string(),
-                "tiff".to_string(), "bmp".to_string(), "webp".to_string()
+                "jpg".to_string(),
+                "jpeg".to_string(),
+                "png".to_string(),
+                "tiff".to_string(),
+                "bmp".to_string(),
+                "webp".to_string(),
             ],
             format_manager: FormatManager::new(),
             default_format: SidecarFormat::default(),
@@ -57,11 +60,15 @@ impl SidecarManager {
         let (actual_image_path, symlink_info) = self.resolve_symlink(image_path).await?;
 
         // Try formats in order of efficiency: bin -> rkyv -> json
-        let formats_to_try = [SidecarFormat::Binary, SidecarFormat::Rkyv, SidecarFormat::Json];
-        
+        let formats_to_try = [
+            SidecarFormat::Binary,
+            SidecarFormat::Rkyv,
+            SidecarFormat::Json,
+        ];
+
         for format in &formats_to_try {
             let sidecar_path = actual_image_path.with_extension(format.extension());
-            
+
             if sidecar_path.exists() {
                 let operation = self.detect_operation_type(&sidecar_path).await?;
                 let mut sidecar_info = SidecarInfo::new(
@@ -70,7 +77,7 @@ impl SidecarManager {
                     operation,
                     symlink_info,
                 );
-                
+
                 // Load and validate the sidecar
                 if let Ok(data) = self.load_sidecar_data(&sidecar_info.sidecar_path).await {
                     sidecar_info.data_size = data.to_string().len() as u64;
@@ -121,7 +128,8 @@ impl SidecarManager {
         operation: impl Into<OperationType>,
         data: Value,
     ) -> Result<SidecarInfo> {
-        self.create_sidecar_with_format(image_path, operation.into(), data, self.default_format).await
+        self.create_sidecar_with_format(image_path, operation.into(), data, self.default_format)
+            .await
     }
 
     /// Create a new sidecar file for an image with a specific format.
@@ -147,21 +155,25 @@ impl SidecarManager {
         // Sidecars are operation-agnostic - we store the operation as metadata
         // but the actual data can be any dictionary with any keys
         let mut enhanced_data = serde_json::Map::new();
-        enhanced_data.insert("sidecar_info".to_string(), serde_json::json!({
-            "operation_type": operation.as_str(),
-            "created_at": Utc::now().to_rfc3339(),
-            "image_path": actual_image_path.to_string_lossy(),
-            "symlink_path": image_path.to_string_lossy(),
-            "symlink_info": symlink_info
-        }));
+        enhanced_data.insert(
+            "sidecar_info".to_string(),
+            serde_json::json!({
+                "operation_type": operation.as_str(),
+                "created_at": Utc::now().to_rfc3339(),
+                "image_path": actual_image_path.to_string_lossy(),
+                "symlink_path": image_path.to_string_lossy(),
+                "symlink_info": symlink_info
+            }),
+        );
         // Store the actual data - can be any dictionary structure
         enhanced_data.insert("data".to_string(), data);
 
         // Serialize using the specified format
         let serializer = self.format_manager.get_serializer(format);
-        let content_bytes = serializer.serialize(&serde_json::Value::Object(enhanced_data))
+        let content_bytes = serializer
+            .serialize(&serde_json::Value::Object(enhanced_data))
             .map_err(|e| SidecarError::SerializationError(e.to_string()))?;
-        
+
         fs::write(&sidecar_path, &content_bytes).await?;
 
         let mut sidecar_info = SidecarInfo::new(
@@ -190,10 +202,8 @@ impl SidecarManager {
             if image_file.is_symlink() {
                 symlink_count += 1;
                 if let Ok(metadata) = fs::symlink_metadata(image_file).await {
-                    if metadata.file_type().is_symlink() {
-                        if !image_file.exists() {
-                            broken_symlinks += 1;
-                        }
+                    if metadata.file_type().is_symlink() && !image_file.exists() {
+                        broken_symlinks += 1;
                     }
                 }
             }
@@ -213,7 +223,10 @@ impl SidecarManager {
 
             // Collect processing times
             if let Some(proc_time) = sidecar.get_processing_time() {
-                processing_times.entry(operation.clone()).or_insert_with(Vec::new).push(proc_time);
+                processing_times
+                    .entry(operation.clone())
+                    .or_insert_with(Vec::new)
+                    .push(proc_time);
             }
 
             // Collect success rates
@@ -225,7 +238,10 @@ impl SidecarManager {
             }
 
             // Collect data sizes
-            data_sizes.entry(operation.clone()).or_insert_with(Vec::new).push(sidecar.data_size);
+            data_sizes
+                .entry(operation.clone())
+                .or_insert_with(Vec::new)
+                .push(sidecar.data_size);
         }
 
         // Calculate averages
@@ -281,7 +297,8 @@ impl SidecarManager {
 
         for sidecar_path in sidecar_files {
             // Check if corresponding image exists
-            let image_name = sidecar_path.file_stem()
+            let image_name = sidecar_path
+                .file_stem()
                 .and_then(|s| s.to_str())
                 .unwrap_or("")
                 .rsplit('_')
@@ -314,12 +331,15 @@ impl SidecarManager {
             match fs::read_link(path).await {
                 Ok(target_path) => {
                     let broken = !target_path.exists();
-                    Ok((target_path, Some(SymlinkInfo {
-                        symlink_path: path.to_path_buf(),
-                        target_path: path.canonicalize().unwrap_or_else(|_| path.to_path_buf()),
-                        is_symlink: true,
-                        broken,
-                    })))
+                    Ok((
+                        target_path,
+                        Some(SymlinkInfo {
+                            symlink_path: path.to_path_buf(),
+                            target_path: path.canonicalize().unwrap_or_else(|_| path.to_path_buf()),
+                            is_symlink: true,
+                            broken,
+                        }),
+                    ))
                 }
                 Err(_e) => Err(SidecarError::SymlinkResolutionFailed(path.to_path_buf()).into()),
             }
@@ -337,7 +357,9 @@ impl SidecarManager {
             Ok(data) => {
                 // First, check for sidecar_info structure
                 if let Some(sidecar_info) = data.get("sidecar_info") {
-                    if let Some(operation_str) = sidecar_info.get("operation_type").and_then(|v| v.as_str()) {
+                    if let Some(operation_str) =
+                        sidecar_info.get("operation_type").and_then(|v| v.as_str())
+                    {
                         return Ok(OperationType::from_str(operation_str));
                     }
                 }
@@ -362,25 +384,31 @@ impl SidecarManager {
 
     async fn load_sidecar_data(&self, sidecar_path: &Path) -> Result<Value> {
         let content_bytes = fs::read(sidecar_path).await?;
-        
+
         // Detect format from file extension first
         if let Some(format) = SidecarFormat::from_path(sidecar_path) {
             let serializer = self.format_manager.get_serializer(format);
-            return serializer.deserialize(&content_bytes)
+            return serializer
+                .deserialize(&content_bytes)
                 .map_err(|e| SidecarError::SerializationError(e.to_string()).into());
         }
-        
+
         // Fallback: try to detect format from content
-        match self.format_manager.detect_format_from_content(&content_bytes) {
+        match self
+            .format_manager
+            .detect_format_from_content(&content_bytes)
+        {
             Ok(format) => {
                 let serializer = self.format_manager.get_serializer(format);
-                serializer.deserialize(&content_bytes)
+                serializer
+                    .deserialize(&content_bytes)
                     .map_err(|e| SidecarError::SerializationError(e.to_string()).into())
             }
             Err(_) => {
                 // Final fallback: try as JSON
-                let content_str = std::str::from_utf8(&content_bytes)
-                    .map_err(|e| SidecarError::SerializationError(format!("Invalid UTF-8: {}", e)))?;
+                let content_str = std::str::from_utf8(&content_bytes).map_err(|e| {
+                    SidecarError::SerializationError(format!("Invalid UTF-8: {}", e))
+                })?;
                 let data: Value = serde_json::from_str(content_str)?;
                 Ok(data)
             }
@@ -411,7 +439,8 @@ impl SidecarManager {
 
         for sidecar_path in sidecar_files {
             // Try to find corresponding image
-            let image_name = sidecar_path.file_stem()
+            let image_name = sidecar_path
+                .file_stem()
                 .and_then(|s| s.to_str())
                 .unwrap_or("")
                 .rsplit('_')
@@ -422,13 +451,9 @@ impl SidecarManager {
                 let potential_image = directory.join(format!("{}.{}", image_name, ext));
                 if potential_image.exists() {
                     let operation = self.detect_operation_type(&sidecar_path).await?;
-                    let mut sidecar_info = SidecarInfo::new(
-                        potential_image,
-                        sidecar_path.clone(),
-                        operation,
-                        None,
-                    );
-                    
+                    let mut sidecar_info =
+                        SidecarInfo::new(potential_image, sidecar_path.clone(), operation, None);
+
                     // Load and validate the sidecar
                     if let Ok(data) = self.load_sidecar_data(&sidecar_path).await {
                         sidecar_info.data_size = data.to_string().len() as u64;
@@ -471,29 +496,29 @@ impl SidecarManager {
     ) -> Result<PathBuf> {
         // Load the existing sidecar data
         let data = self.load_sidecar_data(sidecar_path).await?;
-        
+
         // Determine the current format
-        let current_format = SidecarFormat::from_path(sidecar_path)
-            .unwrap_or(SidecarFormat::Json);
-        
+        let current_format = SidecarFormat::from_path(sidecar_path).unwrap_or(SidecarFormat::Json);
+
         if current_format == target_format {
             return Ok(sidecar_path.to_path_buf());
         }
-        
+
         // Create new path with target format extension
         let target_path = sidecar_path.with_extension(target_format.extension());
-        
+
         // Serialize to new format
         let serializer = self.format_manager.get_serializer(target_format);
-        let content_bytes = serializer.serialize(&data)
+        let content_bytes = serializer
+            .serialize(&data)
             .map_err(|e| SidecarError::SerializationError(e.to_string()))?;
-        
+
         // Write the new file
         fs::write(&target_path, content_bytes).await?;
-        
+
         // Remove the old file
         fs::remove_file(sidecar_path).await?;
-        
+
         Ok(target_path)
     }
 
@@ -505,13 +530,16 @@ impl SidecarManager {
     ) -> Result<u32> {
         let sidecar_files = self.find_sidecar_files(directory).await?;
         let mut converted_count = 0;
-        
+
         for sidecar_path in sidecar_files {
-            let current_format = SidecarFormat::from_path(&sidecar_path)
-                .unwrap_or(SidecarFormat::Json);
-            
+            let current_format =
+                SidecarFormat::from_path(&sidecar_path).unwrap_or(SidecarFormat::Json);
+
             if current_format != target_format {
-                match self.convert_sidecar_format(&sidecar_path, target_format).await {
+                match self
+                    .convert_sidecar_format(&sidecar_path, target_format)
+                    .await
+                {
                     Ok(_) => {
                         converted_count += 1;
                         tracing::info!("Converted {:?} to {:?}", sidecar_path, target_format);
@@ -522,7 +550,7 @@ impl SidecarManager {
                 }
             }
         }
-        
+
         Ok(converted_count)
     }
 
@@ -537,16 +565,18 @@ impl SidecarManager {
     }
 
     /// Get format statistics for a directory
-    pub async fn get_format_statistics(&self, directory: &Path) -> Result<HashMap<SidecarFormat, u32>> {
+    pub async fn get_format_statistics(
+        &self,
+        directory: &Path,
+    ) -> Result<HashMap<SidecarFormat, u32>> {
         let sidecar_files = self.find_sidecar_files(directory).await?;
         let mut format_counts = HashMap::new();
-        
+
         for sidecar_path in sidecar_files {
-            let format = SidecarFormat::from_path(&sidecar_path)
-                .unwrap_or(SidecarFormat::Json);
+            let format = SidecarFormat::from_path(&sidecar_path).unwrap_or(SidecarFormat::Json);
             *format_counts.entry(format).or_insert(0) += 1;
         }
-        
+
         Ok(format_counts)
     }
 }

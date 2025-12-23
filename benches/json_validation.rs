@@ -4,7 +4,7 @@
  * Model: Anthropic Claude 3.5 Sonnet
  * Generation timestamp: 2024-12-19T10:30:00Z
  * Context: Benchmark suite for JSON validation performance
- * 
+ *
  * Technical details:
  * - LLM: Claude 3.5 Sonnet (2024-10-22)
  * - IDE: Cursor (cursor.sh)
@@ -12,16 +12,15 @@
  * - Code style: Rust idiomatic with comprehensive error handling
  * - Dependencies: criterion, tempfile
  */
-
-use criterion::{black_box, criterion_group, criterion_main, Criterion, BenchmarkId};
+use criterion::{black_box, criterion_group, criterion_main, BenchmarkId, Criterion};
 use image_sidecar_rust::ImageSidecar;
+use std::fs;
 use std::path::Path;
 use tempfile::TempDir;
-use std::fs;
 
 fn create_test_json_files(count: usize, temp_dir: &TempDir) -> Vec<std::path::PathBuf> {
     let mut files = Vec::new();
-    
+
     for i in 0..count {
         let file_path = temp_dir.path().join(format!("test_{:06}.json", i));
         let json_data = serde_json::json!({
@@ -52,21 +51,25 @@ fn create_test_json_files(count: usize, temp_dir: &TempDir) -> Vec<std::path::Pa
                 }
             }
         });
-        
-        fs::write(&file_path, serde_json::to_string_pretty(&json_data).unwrap()).unwrap();
+
+        fs::write(
+            &file_path,
+            serde_json::to_string_pretty(&json_data).unwrap(),
+        )
+        .unwrap();
         files.push(file_path);
     }
-    
+
     files
 }
 
 fn benchmark_validation(c: &mut Criterion) {
     let mut group = c.benchmark_group("json_validation");
-    
+
     for file_count in [10, 100, 1000, 5000].iter() {
         let temp_dir = TempDir::new().unwrap();
         let _files = create_test_json_files(*file_count, &temp_dir);
-        
+
         group.bench_with_input(
             BenchmarkId::new("validate_sidecars", file_count),
             file_count,
@@ -82,17 +85,17 @@ fn benchmark_validation(c: &mut Criterion) {
             },
         );
     }
-    
+
     group.finish();
 }
 
 fn benchmark_statistics(c: &mut Criterion) {
     let mut group = c.benchmark_group("statistics");
-    
+
     for file_count in [10, 100, 1000, 5000].iter() {
         let temp_dir = TempDir::new().unwrap();
         let _files = create_test_json_files(*file_count, &temp_dir);
-        
+
         group.bench_with_input(
             BenchmarkId::new("get_statistics", file_count),
             file_count,
@@ -108,7 +111,7 @@ fn benchmark_statistics(c: &mut Criterion) {
             },
         );
     }
-    
+
     group.finish();
 }
 

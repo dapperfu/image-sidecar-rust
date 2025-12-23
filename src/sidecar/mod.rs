@@ -4,7 +4,7 @@
  * Model: Anthropic Claude 3.5 Sonnet
  * Generation timestamp: 2024-12-19T10:30:00Z
  * Context: Sidecar module for sportball-sidecar-rust
- * 
+ *
  * Technical details:
  * - LLM: Claude 3.5 Sonnet (2024-10-22)
  * - IDE: Cursor (cursor.sh)
@@ -12,15 +12,12 @@
  * - Code style: Rust idiomatic with comprehensive error handling
  * - Dependencies: tokio, serde, rayon, anyhow
  */
-
 pub mod formats;
 pub mod manager;
-pub mod types;
 pub mod operations;
+pub mod types;
 
-pub use formats::{SidecarFormat, FormatManager, SidecarSerializer, SerializationError};
+pub use formats::{FormatManager, SerializationError, SidecarFormat, SidecarSerializer};
 pub use manager::SidecarManager;
-pub use types::{
-    SidecarInfo, OperationType, SidecarError, ValidationResult, StatisticsResult
-};
 pub use operations::SidecarOperations;
+pub use types::{OperationType, SidecarError, SidecarInfo, StatisticsResult, ValidationResult};

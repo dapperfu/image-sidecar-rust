@@ -1,10 +1,11 @@
+use crate::sidecar::formats::{FormatManager, SidecarFormat};
 /**
  * This code written by Claude Sonnet 4 (claude-3-5-sonnet-20241022)
  * Generated via Cursor IDE (cursor.sh) with AI assistance
  * Model: Anthropic Claude 3.5 Sonnet
  * Generation timestamp: 2024-12-19T10:30:00Z
  * Context: Parallel processor implementation for sportball-sidecar-rust
- * 
+ *
  * Technical details:
  * - LLM: Claude 3.5 Sonnet (2024-10-22)
  * - IDE: Cursor (cursor.sh)
@@ -12,17 +13,16 @@
  * - Code style: Rust idiomatic with comprehensive error handling
  * - Dependencies: tokio, rayon, anyhow
  */
-
-use crate::sidecar::types::{ValidationResult, OperationType};
-use crate::sidecar::formats::{SidecarFormat, FormatManager};
+use crate::sidecar::types::{OperationType, ValidationResult};
 use anyhow::Result;
 use rayon::prelude::*;
-use std::path::Path;
 use std::collections::HashMap;
+use std::path::Path;
 use walkdir::WalkDir;
 
 /// Parallel processor for high-performance sidecar operations
 pub struct ParallelProcessor {
+    #[allow(dead_code)] // Reserved for future use
     max_workers: usize,
 }
 
@@ -39,7 +39,10 @@ impl ParallelProcessor {
     }
 
     /// Validate multiple sidecar files in parallel
-    pub async fn validate_files_parallel(&self, file_paths: &[std::path::PathBuf]) -> Result<Vec<ValidationResult>> {
+    pub async fn validate_files_parallel(
+        &self,
+        file_paths: &[std::path::PathBuf],
+    ) -> Result<Vec<ValidationResult>> {
         if file_paths.is_empty() {
             return Ok(Vec::new());
         }
@@ -49,7 +52,7 @@ impl ParallelProcessor {
             .par_iter()
             .map(|path| {
                 let start_time = std::time::Instant::now();
-                
+
                 if !path.exists() {
                     return ValidationResult::error(
                         path.clone(),
@@ -66,12 +69,15 @@ impl ParallelProcessor {
                             Ok(content_bytes) => {
                                 // Use format manager to deserialize
                                 let format_manager = FormatManager::new();
-                                
+
                                 // Detect format from file extension first
-                                let format = SidecarFormat::from_path(path)
-                                    .unwrap_or(SidecarFormat::Json);
-                                
-                                match format_manager.get_serializer(format).deserialize(&content_bytes) {
+                                let format =
+                                    SidecarFormat::from_path(path).unwrap_or(SidecarFormat::Json);
+
+                                match format_manager
+                                    .get_serializer(format)
+                                    .deserialize(&content_bytes)
+                                {
                                     Ok(data) => {
                                         let processing_time = start_time.elapsed().as_secs_f64();
                                         let detection_count = self.extract_detection_count(&data);
@@ -141,44 +147,82 @@ impl ParallelProcessor {
     }
 
     /// Get validation statistics from results
-    pub fn get_validation_statistics(&self, results: &[ValidationResult]) -> HashMap<String, serde_json::Value> {
+    pub fn get_validation_statistics(
+        &self,
+        results: &[ValidationResult],
+    ) -> HashMap<String, serde_json::Value> {
         let mut stats = HashMap::new();
-        
+
         let total_files = results.len();
         let valid_files = results.iter().filter(|r| r.is_valid).count();
         let invalid_files = total_files - valid_files;
-        
+
         let total_processing_time: f64 = results.iter().map(|r| r.processing_time).sum();
         let total_file_size: u64 = results.iter().map(|r| r.file_size).sum();
-        
+
         let avg_processing_time = if total_files > 0 {
             total_processing_time / total_files as f64
         } else {
             0.0
         };
-        
+
         let avg_file_size = if total_files > 0 {
             total_file_size as f64 / total_files as f64
         } else {
             0.0
         };
 
-        stats.insert("total_files".to_string(), serde_json::Value::Number(serde_json::Number::from(total_files)));
-        stats.insert("valid_files".to_string(), serde_json::Value::Number(serde_json::Number::from(valid_files)));
-        stats.insert("invalid_files".to_string(), serde_json::Value::Number(serde_json::Number::from(invalid_files)));
-        stats.insert("valid_percentage".to_string(), serde_json::Value::Number(serde_json::Number::from_f64((valid_files as f64 / total_files as f64) * 100.0).unwrap()));
-        stats.insert("invalid_percentage".to_string(), serde_json::Value::Number(serde_json::Number::from_f64((invalid_files as f64 / total_files as f64) * 100.0).unwrap()));
-        stats.insert("total_processing_time".to_string(), serde_json::Value::Number(serde_json::Number::from_f64(total_processing_time).unwrap()));
-        stats.insert("avg_processing_time".to_string(), serde_json::Value::Number(serde_json::Number::from_f64(avg_processing_time).unwrap()));
-        stats.insert("total_file_size".to_string(), serde_json::Value::Number(serde_json::Number::from(total_file_size)));
-        stats.insert("avg_file_size".to_string(), serde_json::Value::Number(serde_json::Number::from_f64(avg_file_size).unwrap()));
+        stats.insert(
+            "total_files".to_string(),
+            serde_json::Value::Number(serde_json::Number::from(total_files)),
+        );
+        stats.insert(
+            "valid_files".to_string(),
+            serde_json::Value::Number(serde_json::Number::from(valid_files)),
+        );
+        stats.insert(
+            "invalid_files".to_string(),
+            serde_json::Value::Number(serde_json::Number::from(invalid_files)),
+        );
+        stats.insert(
+            "valid_percentage".to_string(),
+            serde_json::Value::Number(
+                serde_json::Number::from_f64((valid_files as f64 / total_files as f64) * 100.0)
+                    .unwrap(),
+            ),
+        );
+        stats.insert(
+            "invalid_percentage".to_string(),
+            serde_json::Value::Number(
+                serde_json::Number::from_f64((invalid_files as f64 / total_files as f64) * 100.0)
+                    .unwrap(),
+            ),
+        );
+        stats.insert(
+            "total_processing_time".to_string(),
+            serde_json::Value::Number(serde_json::Number::from_f64(total_processing_time).unwrap()),
+        );
+        stats.insert(
+            "avg_processing_time".to_string(),
+            serde_json::Value::Number(serde_json::Number::from_f64(avg_processing_time).unwrap()),
+        );
+        stats.insert(
+            "total_file_size".to_string(),
+            serde_json::Value::Number(serde_json::Number::from(total_file_size)),
+        );
+        stats.insert(
+            "avg_file_size".to_string(),
+            serde_json::Value::Number(serde_json::Number::from_f64(avg_file_size).unwrap()),
+        );
 
         // Group by operation type
         let mut operation_stats = HashMap::new();
         for result in results {
             if let Some(op_type) = &result.operation_type {
                 let op_str = op_type.as_str();
-                let entry = operation_stats.entry(op_str.to_string()).or_insert((0, 0, 0.0, 0u64));
+                let entry = operation_stats
+                    .entry(op_str.to_string())
+                    .or_insert((0, 0, 0.0, 0u64));
                 entry.0 += 1; // count
                 if result.is_valid {
                     entry.1 += 1; // valid count
@@ -191,16 +235,41 @@ impl ParallelProcessor {
         let mut operation_stats_json = serde_json::Map::new();
         for (op_type, (count, valid_count, total_time, total_size)) in operation_stats {
             let mut op_stat = serde_json::Map::new();
-            op_stat.insert("count".to_string(), serde_json::Value::Number(serde_json::Number::from(count)));
-            op_stat.insert("valid_count".to_string(), serde_json::Value::Number(serde_json::Number::from(valid_count)));
-            op_stat.insert("success_rate".to_string(), serde_json::Value::Number(serde_json::Number::from_f64((valid_count as f64 / count as f64) * 100.0).unwrap()));
-            op_stat.insert("avg_processing_time".to_string(), serde_json::Value::Number(serde_json::Number::from_f64(total_time / count as f64).unwrap()));
-            op_stat.insert("avg_file_size".to_string(), serde_json::Value::Number(serde_json::Number::from_f64(total_size as f64 / count as f64).unwrap()));
-            
+            op_stat.insert(
+                "count".to_string(),
+                serde_json::Value::Number(serde_json::Number::from(count)),
+            );
+            op_stat.insert(
+                "valid_count".to_string(),
+                serde_json::Value::Number(serde_json::Number::from(valid_count)),
+            );
+            op_stat.insert(
+                "success_rate".to_string(),
+                serde_json::Value::Number(
+                    serde_json::Number::from_f64((valid_count as f64 / count as f64) * 100.0)
+                        .unwrap(),
+                ),
+            );
+            op_stat.insert(
+                "avg_processing_time".to_string(),
+                serde_json::Value::Number(
+                    serde_json::Number::from_f64(total_time / count as f64).unwrap(),
+                ),
+            );
+            op_stat.insert(
+                "avg_file_size".to_string(),
+                serde_json::Value::Number(
+                    serde_json::Number::from_f64(total_size as f64 / count as f64).unwrap(),
+                ),
+            );
+
             operation_stats_json.insert(op_type, serde_json::Value::Object(op_stat));
         }
 
-        stats.insert("operation_stats".to_string(), serde_json::Value::Object(operation_stats_json));
+        stats.insert(
+            "operation_stats".to_string(),
+            serde_json::Value::Object(operation_stats_json),
+        );
 
         stats
     }
@@ -226,6 +295,7 @@ impl ParallelProcessor {
         Ok(sidecar_files)
     }
 
+    #[allow(clippy::only_used_in_recursion)] // Used in recursive calls
     fn extract_detection_count(&self, data: &serde_json::Value) -> u32 {
         // Try common detection count fields
         if let Some(count) = data.get("count").and_then(|v| v.as_u64()) {
@@ -252,6 +322,7 @@ impl ParallelProcessor {
         0
     }
 
+    #[allow(clippy::only_used_in_recursion)] // Used in recursive calls
     fn extract_tool_name(&self, data: &serde_json::Value) -> Option<String> {
         // Try common tool name fields
         for key in &["tool_name", "detector", "model", "algorithm"] {
@@ -279,7 +350,8 @@ impl ParallelProcessor {
     fn extract_operation_type(&self, data: &serde_json::Value) -> Option<OperationType> {
         // First, check for sidecar_info structure
         if let Some(sidecar_info) = data.get("sidecar_info") {
-            if let Some(operation_str) = sidecar_info.get("operation_type").and_then(|v| v.as_str()) {
+            if let Some(operation_str) = sidecar_info.get("operation_type").and_then(|v| v.as_str())
+            {
                 return Some(OperationType::from_str(operation_str));
             }
         }
@@ -298,6 +370,7 @@ impl ParallelProcessor {
         None
     }
 
+    #[allow(clippy::only_used_in_recursion)] // Used in recursive calls
     fn contains_operation_type(&self, data: &serde_json::Value, operation_type: &str) -> bool {
         // Check direct keys
         if data.get(operation_type).is_some() {

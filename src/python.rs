@@ -1,10 +1,12 @@
+// PyO3 macros generate non-local impl definitions which trigger clippy warnings
+#![allow(non_local_definitions)]
 /**
  * This code written by Claude Sonnet 4 (claude-3-5-sonnet-20241022)
  * Generated via Cursor IDE (cursor.sh) with AI assistance
  * Model: Anthropic Claude 3.5 Sonnet
  * Generation timestamp: 2024-12-19T10:30:00Z
  * Context: Python bindings for image-sidecar-rust using PyO3
- * 
+ *
  * Technical details:
  * - LLM: Claude 3.5 Sonnet (2024-10-22)
  * - IDE: Cursor (cursor.sh)
@@ -12,18 +14,16 @@
  * - Code style: Rust idiomatic with PyO3 integration
  * - Dependencies: pyo3, tokio, serde, rayon, anyhow
  */
-
 use pyo3::prelude::*;
-use pyo3::types::PyDict;
 use pyo3::exceptions::PyRuntimeError;
-use std::path::Path;
-use std::collections::HashMap;
+use pyo3::types::PyDict;
 use serde_json::Value;
+use std::collections::HashMap;
+use std::path::Path;
 use tokio::runtime::Runtime;
 
 use crate::{
-    ImageSidecar, SidecarFormat, OperationType, SidecarInfo,
-    ValidationResult, StatisticsResult
+    ImageSidecar, OperationType, SidecarFormat, SidecarInfo, StatisticsResult, ValidationResult,
 };
 
 /// Python wrapper for ImageSidecar
@@ -40,42 +40,45 @@ impl PyImageSidecar {
     pub fn new(max_workers: Option<usize>) -> PyResult<Self> {
         let runtime = Runtime::new()
             .map_err(|e| PyRuntimeError::new_err(format!("Failed to create runtime: {}", e)))?;
-        
+
         let inner = ImageSidecar::new(max_workers);
-        
+
         Ok(Self { inner, runtime })
     }
-    
+
     /// Validate JSON sidecar files in parallel
     pub fn validate_sidecars(&self, directory: &str) -> PyResult<Vec<PyValidationResult>> {
         let path = Path::new(directory);
-        let results = self.runtime.block_on(async {
-            self.inner.validate_sidecars(path).await
-        }).map_err(|e| PyRuntimeError::new_err(format!("Validation failed: {}", e)))?;
-        
+        let results = self
+            .runtime
+            .block_on(async { self.inner.validate_sidecars(path).await })
+            .map_err(|e| PyRuntimeError::new_err(format!("Validation failed: {}", e)))?;
+
         Ok(results.into_iter().map(PyValidationResult::from).collect())
     }
-    
+
     /// Get comprehensive statistics about sidecar files
     pub fn get_statistics(&self, directory: &str) -> PyResult<PyStatisticsResult> {
         let path = Path::new(directory);
-        let stats = self.runtime.block_on(async {
-            self.inner.get_statistics(path).await
-        }).map_err(|e| PyRuntimeError::new_err(format!("Statistics collection failed: {}", e)))?;
-        
+        let stats = self
+            .runtime
+            .block_on(async { self.inner.get_statistics(path).await })
+            .map_err(|e| PyRuntimeError::new_err(format!("Statistics collection failed: {}", e)))?;
+
         Ok(PyStatisticsResult::from(stats))
     }
-    
+
     /// Find all sidecar files in a directory
     pub fn find_sidecars(&self, directory: &str) -> PyResult<Vec<PySidecarInfo>> {
         let path = Path::new(directory);
-        let sidecars = self.runtime.block_on(async {
-            self.inner.find_sidecars(path).await
-        }).map_err(|e| PyRuntimeError::new_err(format!("Sidecar search failed: {}", e)))?;
-        
+        let sidecars = self
+            .runtime
+            .block_on(async { self.inner.find_sidecars(path).await })
+            .map_err(|e| PyRuntimeError::new_err(format!("Sidecar search failed: {}", e)))?;
+
         Ok(sidecars.into_iter().map(PySidecarInfo::from).collect())
     }
-    
+
     /// Create a new sidecar file
     pub fn create_sidecar(
         &self,
@@ -84,60 +87,78 @@ impl PyImageSidecar {
         data: &PyDict,
     ) -> PyResult<PySidecarInfo> {
         let path = Path::new(image_path);
-        
+
         // Convert PyDict to JSON string manually
         let json_str = Python::with_gil(|py| {
             let json_module = py.import("json")?;
             let json_str = json_module.call_method1("dumps", (data,))?;
             json_str.extract::<String>()
-        }).map_err(|e| PyRuntimeError::new_err(format!("Failed to convert data to JSON: {}", e)))?;
-        
+        })
+        .map_err(|e| PyRuntimeError::new_err(format!("Failed to convert data to JSON: {}", e)))?;
+
         let json_value: Value = serde_json::from_str(&json_str)
             .map_err(|e| PyRuntimeError::new_err(format!("Invalid JSON: {}", e)))?;
-        
-        let sidecar_info = self.runtime.block_on(async {
-            let op: OperationType = operation.into();
-            self.inner.create_sidecar(path, op, json_value).await
-        }).map_err(|e| PyRuntimeError::new_err(format!("Sidecar creation failed: {}", e)))?;
-        
+
+        let sidecar_info = self
+            .runtime
+            .block_on(async {
+                let op: OperationType = operation.into();
+                self.inner.create_sidecar(path, op, json_value).await
+            })
+            .map_err(|e| PyRuntimeError::new_err(format!("Sidecar creation failed: {}", e)))?;
+
         Ok(PySidecarInfo::from(sidecar_info))
     }
-    
+
     /// Clean up orphaned sidecar files
     pub fn cleanup_orphaned(&self, directory: &str) -> PyResult<usize> {
         let path = Path::new(directory);
-        let count = self.runtime.block_on(async {
-            self.inner.cleanup_orphaned(path).await
-        }).map_err(|e| PyRuntimeError::new_err(format!("Cleanup failed: {}", e)))?;
-        
+        let count = self
+            .runtime
+            .block_on(async { self.inner.cleanup_orphaned(path).await })
+            .map_err(|e| PyRuntimeError::new_err(format!("Cleanup failed: {}", e)))?;
+
         Ok(count)
     }
-    
+
     /// Convert sidecar files between formats
-    pub fn convert_directory_format(&self, directory: &str, target_format: PySidecarFormat) -> PyResult<u32> {
+    pub fn convert_directory_format(
+        &self,
+        directory: &str,
+        target_format: PySidecarFormat,
+    ) -> PyResult<u32> {
         let path = Path::new(directory);
-        let count = self.runtime.block_on(async {
-            self.inner.convert_directory_format(path, target_format.into()).await
-        }).map_err(|e| PyRuntimeError::new_err(format!("Format conversion failed: {}", e)))?;
-        
+        let count = self
+            .runtime
+            .block_on(async {
+                self.inner
+                    .convert_directory_format(path, target_format.into())
+                    .await
+            })
+            .map_err(|e| PyRuntimeError::new_err(format!("Format conversion failed: {}", e)))?;
+
         Ok(count)
     }
-    
+
     /// Get format statistics for a directory
     pub fn get_format_statistics(&self, directory: &str) -> PyResult<HashMap<String, u32>> {
         let path = Path::new(directory);
-        let stats = self.runtime.block_on(async {
-            self.inner.get_format_statistics(path).await
-        }).map_err(|e| PyRuntimeError::new_err(format!("Format statistics failed: {}", e)))?;
-        
-        Ok(stats.into_iter().map(|(k, v)| (k.extension().to_string(), v)).collect())
+        let stats = self
+            .runtime
+            .block_on(async { self.inner.get_format_statistics(path).await })
+            .map_err(|e| PyRuntimeError::new_err(format!("Format statistics failed: {}", e)))?;
+
+        Ok(stats
+            .into_iter()
+            .map(|(k, v)| (k.extension().to_string(), v))
+            .collect())
     }
-    
+
     /// Set the default format for new sidecar files
     pub fn set_default_format(&mut self, format: PySidecarFormat) {
         self.inner.set_default_format(format.into());
     }
-    
+
     /// Get the current default format
     pub fn get_default_format(&self) -> PySidecarFormat {
         PySidecarFormat::from(self.inner.get_default_format())
@@ -171,15 +192,20 @@ impl PySidecarFormat {
             "json" => SidecarFormat::Json,
             "bin" | "binary" => SidecarFormat::Binary,
             "rkyv" => SidecarFormat::Rkyv,
-            _ => return Err(PyRuntimeError::new_err(format!("Unknown format: {}", format_str))),
+            _ => {
+                return Err(PyRuntimeError::new_err(format!(
+                    "Unknown format: {}",
+                    format_str
+                )))
+            }
         };
         Ok(Self { inner: format })
     }
-    
+
     fn __str__(&self) -> String {
         self.inner.extension().to_string()
     }
-    
+
     fn __repr__(&self) -> String {
         format!("SidecarFormat('{}')", self.__str__())
     }
@@ -214,11 +240,11 @@ impl PyOperationType {
         let op = OperationType::from_str(op_str);
         Ok(Self { inner: op })
     }
-    
+
     fn __str__(&self) -> String {
         self.inner.as_str().to_string()
     }
-    
+
     fn __repr__(&self) -> String {
         format!("OperationType('{}')", self.__str__())
     }
@@ -323,8 +349,8 @@ pub fn image_sidecar_rust(_py: Python, m: &PyModule) -> PyResult<()> {
     m.add_class::<PySidecarInfo>()?;
     m.add_class::<PyValidationResult>()?;
     m.add_class::<PyStatisticsResult>()?;
-    
+
     m.add("__version__", "0.1.0")?;
-    
+
     Ok(())
 }

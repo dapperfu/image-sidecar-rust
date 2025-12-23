@@ -1,10 +1,11 @@
+use chrono::{DateTime, Utc};
 /**
  * This code written by Claude Sonnet 4 (claude-3-5-sonnet-20241022)
  * Generated via Cursor IDE (cursor.sh) with AI assistance
  * Model: Anthropic Claude 3.5 Sonnet
  * Generation timestamp: 2024-12-19T10:30:00Z
  * Context: Type definitions for sidecar operations
- * 
+ *
  * Technical details:
  * - LLM: Claude 3.5 Sonnet (2024-10-22)
  * - IDE: Cursor (cursor.sh)
@@ -12,11 +13,9 @@
  * - Code style: Rust idiomatic with comprehensive error handling
  * - Dependencies: serde, chrono, uuid
  */
-
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::PathBuf;
-use chrono::{DateTime, Utc};
 use uuid::Uuid;
 
 /// Operation-agnostic operation type - accepts any string.
@@ -35,13 +34,14 @@ impl OperationType {
             operation: operation.into(),
         }
     }
-    
+
     /// Get the operation string.
     pub fn as_str(&self) -> &str {
         &self.operation
     }
-    
+
     /// Create from a string (for backward compatibility).
+    #[allow(clippy::should_implement_trait)] // We have From<&str> which is preferred
     pub fn from_str(s: &str) -> Self {
         Self::new(s)
     }
@@ -106,13 +106,13 @@ impl SidecarInfo {
             is_valid: false,
         }
     }
-    
+
     pub fn get_processing_time(&self) -> Option<f64> {
         // This would be extracted from the sidecar data
         // For now, return None as placeholder
         None
     }
-    
+
     pub fn get_success_status(&self) -> bool {
         self.is_valid
     }
@@ -143,7 +143,7 @@ impl ValidationResult {
             operation_type: None,
         }
     }
-    
+
     pub fn success(file_path: PathBuf, processing_time: f64, file_size: u64) -> Self {
         Self {
             file_path,
@@ -156,7 +156,7 @@ impl ValidationResult {
             operation_type: None,
         }
     }
-    
+
     pub fn error(file_path: PathBuf, error: String, processing_time: f64) -> Self {
         Self {
             file_path,
@@ -210,28 +210,28 @@ impl StatisticsResult {
 pub enum SidecarError {
     #[error("IO error: {0}")]
     Io(#[from] std::io::Error),
-    
+
     #[error("JSON error: {0}")]
     Json(#[from] serde_json::Error),
-    
+
     #[error("Invalid operation type: {0}")]
     InvalidOperationType(String),
-    
+
     #[error("Sidecar file not found: {0}")]
     SidecarNotFound(PathBuf),
-    
+
     #[error("Image file not found: {0}")]
     ImageNotFound(PathBuf),
-    
+
     #[error("Symlink resolution failed: {0}")]
     SymlinkResolutionFailed(PathBuf),
-    
+
     #[error("Validation failed: {0}")]
     ValidationFailed(String),
-    
+
     #[error("Processing error: {0}")]
     ProcessingError(String),
-    
+
     #[error("Serialization error: {0}")]
     SerializationError(String),
 }

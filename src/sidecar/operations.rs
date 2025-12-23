@@ -4,7 +4,7 @@
  * Model: Anthropic Claude 3.5 Sonnet
  * Generation timestamp: 2024-12-19T10:30:00Z
  * Context: Sidecar operations implementation
- * 
+ *
  * Technical details:
  * - LLM: Claude 3.5 Sonnet (2024-10-22)
  * - IDE: Cursor (cursor.sh)
@@ -12,12 +12,11 @@
  * - Code style: Rust idiomatic with comprehensive error handling
  * - Dependencies: tokio, serde, anyhow
  */
-
 use crate::sidecar::types::{OperationType, SidecarError, ValidationResult};
 use anyhow::Result;
+use serde_json::Value;
 use std::path::Path;
 use tokio::fs;
-use serde_json::Value;
 
 /// Sidecar operations for CRUD operations
 pub struct SidecarOperations;
@@ -55,7 +54,9 @@ impl SidecarOperations {
         new_data: &Value,
     ) -> Result<()> {
         let mut existing_data = if sidecar_path.exists() {
-            Self::load_data(sidecar_path).await.unwrap_or_else(|_| Value::Object(serde_json::Map::new()))
+            Self::load_data(sidecar_path)
+                .await
+                .unwrap_or_else(|_| Value::Object(serde_json::Map::new()))
         } else {
             Value::Object(serde_json::Map::new())
         };
@@ -65,7 +66,9 @@ impl SidecarOperations {
             // Store data under the operation key (or merge into existing data structure)
             if let Some(data_obj) = obj.get_mut("data") {
                 // Merge into existing data
-                if let (Some(existing_obj), Some(new_obj)) = (data_obj.as_object_mut(), new_data.as_object()) {
+                if let (Some(existing_obj), Some(new_obj)) =
+                    (data_obj.as_object_mut(), new_data.as_object())
+                {
                     for (key, value) in new_obj {
                         existing_obj.insert(key.clone(), value.clone());
                     }
@@ -81,22 +84,34 @@ impl SidecarOperations {
             // Update sidecar_info if it exists, otherwise create new
             if let Some(sidecar_info) = obj.get_mut("sidecar_info") {
                 if let Some(sidecar_obj) = sidecar_info.as_object_mut() {
-                    sidecar_obj.insert("last_updated".to_string(), 
-                        serde_json::Value::String(chrono::Utc::now().to_rfc3339()));
-                    sidecar_obj.insert("last_operation".to_string(), 
-                        serde_json::Value::String(operation_type.as_str().to_string()));
+                    sidecar_obj.insert(
+                        "last_updated".to_string(),
+                        serde_json::Value::String(chrono::Utc::now().to_rfc3339()),
+                    );
+                    sidecar_obj.insert(
+                        "last_operation".to_string(),
+                        serde_json::Value::String(operation_type.as_str().to_string()),
+                    );
                 }
             } else {
                 let mut sidecar_info = serde_json::Map::new();
-                sidecar_info.insert("operation_type".to_string(), 
-                    serde_json::Value::String(operation_type.as_str().to_string()));
-                sidecar_info.insert("created_at".to_string(), 
-                    serde_json::Value::String(chrono::Utc::now().to_rfc3339()));
-                sidecar_info.insert("last_updated".to_string(), 
-                    serde_json::Value::String(chrono::Utc::now().to_rfc3339()));
-                sidecar_info.insert("last_operation".to_string(), 
-                    serde_json::Value::String(operation_type.as_str().to_string()));
-                
+                sidecar_info.insert(
+                    "operation_type".to_string(),
+                    serde_json::Value::String(operation_type.as_str().to_string()),
+                );
+                sidecar_info.insert(
+                    "created_at".to_string(),
+                    serde_json::Value::String(chrono::Utc::now().to_rfc3339()),
+                );
+                sidecar_info.insert(
+                    "last_updated".to_string(),
+                    serde_json::Value::String(chrono::Utc::now().to_rfc3339()),
+                );
+                sidecar_info.insert(
+                    "last_operation".to_string(),
+                    serde_json::Value::String(operation_type.as_str().to_string()),
+                );
+
                 obj.insert("sidecar_info".to_string(), Value::Object(sidecar_info));
             }
         }
@@ -208,7 +223,8 @@ impl SidecarOperations {
     fn extract_operation_type(data: &Value) -> Option<OperationType> {
         // First, check for sidecar_info structure
         if let Some(sidecar_info) = data.get("sidecar_info") {
-            if let Some(operation_str) = sidecar_info.get("operation_type").and_then(|v| v.as_str()) {
+            if let Some(operation_str) = sidecar_info.get("operation_type").and_then(|v| v.as_str())
+            {
                 return Some(OperationType::from_str(operation_str));
             }
         }

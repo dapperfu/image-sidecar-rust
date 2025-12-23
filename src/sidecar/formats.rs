@@ -1,10 +1,11 @@
+use anyhow::Result;
 /**
  * This code written by Claude Sonnet 4 (claude-3-5-sonnet-20241022)
  * Generated via Cursor IDE (cursor.sh) with AI assistance
  * Model: Anthropic Claude 3.5 Sonnet
  * Generation timestamp: 2024-12-19T12:00:00Z
  * Context: Binary serialization format support for sidecar operations
- * 
+ *
  * Technical details:
  * - LLM: Claude 3.5 Sonnet (2024-10-22)
  * - IDE: Cursor (cursor.sh)
@@ -12,10 +13,8 @@
  * - Code style: Rust idiomatic with comprehensive error handling
  * - Dependencies: serde, bincode, rkyv, bytecheck
  */
-
 use serde::{Deserialize, Serialize};
 use std::path::Path;
-use anyhow::Result;
 use thiserror::Error;
 
 /// Supported sidecar file formats
@@ -57,6 +56,7 @@ impl SidecarFormat {
     }
 
     /// Get the default format for new files
+    #[allow(clippy::should_implement_trait)] // We implement Default trait separately
     pub fn default() -> Self {
         SidecarFormat::Binary
     }
@@ -97,10 +97,10 @@ pub enum SerializationError {
 pub trait SidecarSerializer {
     /// Serialize data to bytes
     fn serialize(&self, data: &serde_json::Value) -> Result<Vec<u8>, SerializationError>;
-    
+
     /// Deserialize data from bytes
     fn deserialize(&self, bytes: &[u8]) -> Result<serde_json::Value, SerializationError>;
-    
+
     /// Get the format this serializer handles
     fn format(&self) -> SidecarFormat;
 }
@@ -115,8 +115,12 @@ impl SidecarSerializer for JsonSerializer {
     }
 
     fn deserialize(&self, bytes: &[u8]) -> Result<serde_json::Value, SerializationError> {
-        let json_str = std::str::from_utf8(bytes)
-            .map_err(|e| SerializationError::Json(serde_json::Error::io(std::io::Error::new(std::io::ErrorKind::InvalidData, e))))?;
+        let json_str = std::str::from_utf8(bytes).map_err(|e| {
+            SerializationError::Json(serde_json::Error::io(std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                e,
+            )))
+        })?;
         let value = serde_json::from_str(json_str)?;
         Ok(value)
     }
@@ -174,7 +178,6 @@ impl SidecarSerializer for RkyvSerializer {
     }
 }
 
-
 /// Format manager for handling different serialization formats
 pub struct FormatManager {
     json_serializer: JsonSerializer,
@@ -201,19 +204,22 @@ impl FormatManager {
     }
 
     /// Detect format from file content
-    pub fn detect_format_from_content(&self, bytes: &[u8]) -> Result<SidecarFormat, SerializationError> {
+    pub fn detect_format_from_content(
+        &self,
+        bytes: &[u8],
+    ) -> Result<SidecarFormat, SerializationError> {
         // Try to parse as JSON first
-        if let Ok(_) = serde_json::from_slice::<serde_json::Value>(bytes) {
+        if serde_json::from_slice::<serde_json::Value>(bytes).is_ok() {
             return Ok(SidecarFormat::Json);
         }
 
         // Try bincode
-        if let Ok(_) = bincode::deserialize::<serde_json::Value>(bytes) {
+        if bincode::deserialize::<serde_json::Value>(bytes).is_ok() {
             return Ok(SidecarFormat::Binary);
         }
 
         // Try rkyv
-        if let Ok(_) = bincode::deserialize::<serde_json::Value>(bytes) {
+        if bincode::deserialize::<serde_json::Value>(bytes).is_ok() {
             return Ok(SidecarFormat::Rkyv);
         }
 
@@ -233,7 +239,9 @@ impl FormatManager {
 
         // Deserialize from source format
         let source_bytes = self.get_serializer(from_format).serialize(data)?;
-        let deserialized_data = self.get_serializer(from_format).deserialize(&source_bytes)?;
+        let deserialized_data = self
+            .get_serializer(from_format)
+            .deserialize(&source_bytes)?;
 
         // Serialize to target format
         self.get_serializer(to_format).serialize(&deserialized_data)
