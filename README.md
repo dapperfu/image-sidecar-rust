@@ -28,33 +28,50 @@ This implementation was created to address performance bottlenecks in the Python
 
 ## Installation
 
-### From Source
+### Rust Binary
 
 ```bash
 # Clone the repository
-git clone <repository-url>
-cd sportball-sidecar-rust
+git clone https://github.com/dapperfu/image-sidecar-rust.git
+cd image-sidecar-rust
 
 # Build the release binary
 cargo build --release
 
 # The binary will be available at:
-# ./target/release/sportball-sidecar-rust
+# ./target/release/image-sidecar-rust
 ```
 
-### Python Integration
+### Python Package
 
-The Rust tool is automatically integrated with the existing sportball Python codebase. The Python wrapper (`rust_sidecar.py`) automatically detects and uses the Rust binary when available, falling back to Python implementations when needed.
+The Python package can be installed independently:
+
+#### From Git Repository
 
 ```bash
-# From the sportball_photography directory
-cd /tank/sportball/sportball_photography
+pip install git+https://github.com/dapperfu/image-sidecar-rust.git#subdirectory=python
+```
 
-# Build the Rust tool
-make build-rust-sidecar
+#### Local Development Installation
 
-# Test the integration
-make test-integration
+```bash
+# From repository root
+pip install -e python/
+
+# Or from python directory
+cd python
+pip install -e .
+```
+
+#### Building from Source
+
+```bash
+# Install maturin if not already installed
+pip install maturin
+
+# Build the package
+cd python
+maturin develop --release --features python
 ```
 
 ## Usage
@@ -177,14 +194,20 @@ sportball-sidecar-rust/
 - **Type System**: Comprehensive type definitions for all sidecar operations
 - **Error Handling**: Robust error handling with fallback mechanisms
 
-## Supported Operations
+## Operation-Agnostic Design
 
-- **Face Detection**: `face_detection`
-- **Object Detection**: `object_detection`
-- **Ball Detection**: `ball_detection`
-- **Quality Assessment**: `quality_assessment`
-- **Game Detection**: `game_detection`
-- **YOLOv8**: `yolov8`
+**Sidecars are operation-agnostic** - they can store any dictionary data with any key. The Rust tools focus on:
+- **Performance**: Fast I/O operations for reading/writing sidecar data
+- **Format Support**: Multiple backend formats (JSON, Binary, Rkyv)
+
+Common operation identifiers (for reference, but any string is valid):
+- `face_detection`
+- `object_detection`
+- `ball_detection`
+- `quality_assessment`
+- `game_detection`
+- `yolov8`
+- Or any custom operation string you need
 
 ## Supported Formats
 
@@ -196,7 +219,7 @@ The tool automatically detects format from file extension and prioritizes more e
 
 ## Compatibility
 
-This tool is fully compatible with existing sportball sidecar file formats and can be used as a drop-in replacement for Python implementations.
+This tool is fully compatible with existing sidecar file formats. Sidecars are operation-agnostic and can store any dictionary data with any keys, making the system flexible for any use case.
 
 ## Development
 
@@ -287,77 +310,56 @@ MIT License - see LICENSE file for details.
 4. Add tests
 5. Submit a pull request
 
-## Integration with Sportball
+## Project Structure
 
-This Rust tool is fully integrated with the existing sportball Python codebase:
-
-### Python Integration Points
-
-1. **`sportball/detection/rust_sidecar.py`**: Python wrapper that automatically detects and uses the Rust binary
-2. **`sportball/sidecar.py`**: Updated to use Rust implementation when available
-3. **`sportball/detection/parallel_validator.py`**: Falls back to Rust for validation
-4. **Makefile integration**: Build and test targets for the Rust tool
-
-### Automatic Fallback
-
-The Python code automatically falls back to Python implementations when:
-- Rust binary is not available
-- Rust binary fails to execute
-- Network or system issues occur
-
-### Performance Monitoring
-
-```python
-from sportball.detection.rust_sidecar import RustSidecarManager
-
-manager = RustSidecarManager()
-print(f"Rust available: {manager.rust_available}")
-print(f"Performance info: {manager.get_performance_info()}")
 ```
-
-## Migration Guide
-
-### For Existing Code
-
-No changes required! The existing Python code automatically uses the Rust implementation when available:
-
-```python
-# This code automatically uses Rust when available
-from sportball.sidecar import Sidecar
-
-sidecar = Sidecar()
-stats = sidecar.get_statistics(directory)  # Uses Rust if available
-```
-
-### For New Projects
-
-```python
-# Direct Rust usage for maximum performance
-from sportball.detection.rust_sidecar import RustSidecarManager
-
-rust_manager = RustSidecarManager()
-results = rust_manager.validate_sidecars(directory)
+image-sidecar-rust/
+├── Cargo.toml              # Rust crate configuration
+├── src/                    # Rust source code
+│   ├── lib.rs             # Main library interface
+│   ├── main.rs            # CLI interface
+│   ├── sidecar/           # Core sidecar management
+│   ├── parallel/          # Parallel processing
+│   ├── python.rs          # Python bindings (PyO3)
+│   └── utils/             # Utilities
+├── python/                 # Standalone Python package
+│   ├── pyproject.toml     # Python package configuration
+│   ├── README.md          # Python package documentation
+│   └── image_sidecar_rust/ # Python package source
+├── benches/                # Performance benchmarks
+├── tests/                  # Integration tests
+├── examples/               # Example code
+│   ├── demo_rust_sidecar.rs
+│   └── demo_python_sidecar.py
+├── scripts/                # Utility scripts
+│   └── generate_dummy_jpgs.py
+└── demo_images/           # Demonstration JPG files
 ```
 
 ## Troubleshooting
 
+### Python Package Installation
+
+1. **Installation fails**: Ensure you have Rust toolchain installed
+2. **Import errors**: Verify package is installed: `pip list | grep image-sidecar-rust`
+3. **Build errors**: Install maturin: `pip install maturin`
+
 ### Rust Binary Not Found
 
-1. Build the Rust tool: `make build-rust-sidecar`
-2. Check PATH: `which sportball-sidecar-rust`
-3. Verify binary exists: `ls -la ../sportball-sidecar-rust/target/release/`
+1. Build the Rust tool: `cargo build --release`
+2. Check binary exists: `ls -la target/release/image-sidecar-rust`
 
 ### Performance Issues
 
 1. Ensure release build: `cargo build --release`
-2. Check worker count: Use `--workers` parameter
+2. Check worker count: Configure `max_workers` parameter
 3. Monitor system resources: CPU, memory, disk I/O
 
-### Integration Issues
+### Demonstration Scripts
 
-1. Test integration: `make test-integration`
-2. Check Python imports: `python -c "from sportball.detection.rust_sidecar import RustSidecarManager"`
-3. Verify fallback: Disable Rust and test Python fallback
+1. **Demo images not found**: Run `python scripts/generate_dummy_jpgs.py`
+2. **Python demo fails**: Ensure package is installed: `pip install -e python/`
+3. **Rust demo fails**: Ensure demo_images directory exists
 
 ## Support
 
