@@ -1,10 +1,10 @@
-# Sportball Sidecar Rust
+# Image Sidecar Rust
 
-High-performance Rust implementation for sportball JSON sidecar operations.
+High-performance Rust implementation for image JSON sidecar operations.
 
 ## Overview
 
-This tool provides massively parallel JSON validation and sidecar file management for the sportball photography pipeline. It's designed to be significantly faster than Python implementations while maintaining full compatibility with existing sidecar file formats.
+This tool provides massively parallel JSON validation and sidecar file management for image processing pipelines. It's designed to be significantly faster than Python implementations while maintaining full compatibility with existing sidecar file formats. Sidecars are operation-agnostic and can store any dictionary data with any keys.
 
 **Status**: ✅ **FULLY IMPLEMENTED** - Ready for production use
 
@@ -24,7 +24,8 @@ This implementation was created to address performance bottlenecks in the Python
 - **Efficient I/O**: Uses async I/O for better throughput
 - **Memory Safety**: Compile-time guarantees prevent common errors
 - **SIMD Optimizations**: Leverages CPU vector instructions
-- **Full Compatibility**: Works with existing sportball sidecar formats
+- **Operation-Agnostic**: Store any dictionary data with any keys - not restricted to specific operations
+- **Full Compatibility**: Works with existing sidecar file formats
 
 ## Installation
 
@@ -80,29 +81,22 @@ maturin develop --release --features python
 
 ```bash
 # Validate JSON sidecar files in parallel
-./target/release/sportball-sidecar-rust validate --input /path/to/directory --workers 32
+./target/release/image-sidecar-rust validate --input /path/to/directory --workers 32
 
 # Get comprehensive statistics
-./target/release/sportball-sidecar-rust stats --input /path/to/directory
+./target/release/image-sidecar-rust stats --input /path/to/directory
 
 # Clean up orphaned sidecar files (dry run first)
-./target/release/sportball-sidecar-rust cleanup --input /path/to/directory --dry-run
-./target/release/sportball-sidecar-rust cleanup --input /path/to/directory
+./target/release/image-sidecar-rust cleanup --input /path/to/directory --dry-run
+./target/release/image-sidecar-rust cleanup --input /path/to/directory
 
 # Export sidecar data to JSON
-./target/release/sportball-sidecar-rust export --input /path/to/directory --output results.json --format json
-
-# Filter by operation type
-./target/release/sportball-sidecar-rust validate --input /path/to/directory --operation-type face_detection
-./target/release/sportball-sidecar-rust stats --input /path/to/directory --operation-type object_detection
+./target/release/image-sidecar-rust export --input /path/to/directory --output results.json --format json
 
 # Convert sidecar files between formats (dry run first)
-./target/release/sportball-sidecar-rust convert --input /path/to/directory --format bin --dry-run
-./target/release/sportball-sidecar-rust convert --input /path/to/directory --format bin
-./target/release/sportball-sidecar-rust convert --input /path/to/directory --format rkyv
-
-# Show format statistics
-./target/release/sportball-sidecar-rust format-stats --input /path/to/directory --output format_report.json
+./target/release/image-sidecar-rust convert --input /path/to/directory --format bin --dry-run
+./target/release/image-sidecar-rust convert --input /path/to/directory --format bin
+./target/release/image-sidecar-rust convert --input /path/to/directory --format rkyv
 ```
 
 ### Library Usage
