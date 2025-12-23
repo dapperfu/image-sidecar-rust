@@ -71,10 +71,13 @@ fn benchmark_validation(c: &mut Criterion) {
             BenchmarkId::new("validate_sidecars", file_count),
             file_count,
             |b, _| {
-                b.to_async(tokio::runtime::Runtime::new().unwrap()).iter(|| async {
-                    let sidecar = ImageSidecar::new(Some(16));
-                    let result = sidecar.validate_sidecars(black_box(temp_dir.path())).await;
-                    black_box(result)
+                let rt = tokio::runtime::Runtime::new().unwrap();
+                b.iter(|| {
+                    rt.block_on(async {
+                        let sidecar = ImageSidecar::new(Some(16));
+                        let result = sidecar.validate_sidecars(black_box(temp_dir.path())).await;
+                        black_box(result)
+                    })
                 })
             },
         );
@@ -94,10 +97,13 @@ fn benchmark_statistics(c: &mut Criterion) {
             BenchmarkId::new("get_statistics", file_count),
             file_count,
             |b, _| {
-                b.to_async(tokio::runtime::Runtime::new().unwrap()).iter(|| async {
-                    let sidecar = ImageSidecar::new(None);
-                    let result = sidecar.get_statistics(black_box(temp_dir.path())).await;
-                    black_box(result)
+                let rt = tokio::runtime::Runtime::new().unwrap();
+                b.iter(|| {
+                    rt.block_on(async {
+                        let sidecar = ImageSidecar::new(None);
+                        let result = sidecar.get_statistics(black_box(temp_dir.path())).await;
+                        black_box(result)
+                    })
                 })
             },
         );

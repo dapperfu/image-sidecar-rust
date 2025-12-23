@@ -168,7 +168,7 @@ mod tests {
         let data = serde_json::json!({"test": "data"});
         
         // Create JSON sidecar
-        let json_result = sidecar.create_sidecar(&image_path, OperationType::FaceDetection, data).await;
+        let json_result = sidecar.create_sidecar(&image_path, "face_detection", data).await;
         assert!(json_result.is_ok());
         
         let json_sidecar = json_result.unwrap();

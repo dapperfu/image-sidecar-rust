@@ -10,45 +10,78 @@
  * - IDE: Cursor (cursor.sh)
  * - Generation method: AI-assisted pair programming
  * - Code style: Rust idiomatic with comprehensive error handling
- * - Dependencies: criterion, tokio, rayon
+ * - Dependencies: criterion, tokio, rayon, tempfile
  */
 
-use criterion::{black_box, criterion_group, criterion_main, Criterion, BenchmarkId, Throughput};
+use criterion::{black_box, criterion_group, criterion_main, Criterion, BenchmarkId};
 use image_sidecar_rust::{ImageSidecar, SidecarFormat};
-use std::path::Path;
-use std::sync::Arc;
-use tokio::runtime::Runtime;
-use rayon::prelude::*;
-use std::time::Instant;
+use image_sidecar_rust::sidecar::formats::{FormatManager, SidecarFormat as Format};
+use tempfile::TempDir;
+use std::fs;
+use serde_json::json;
+
+/// Create synthetic test data for benchmarks
+fn create_test_sidecar_data(temp_dir: &TempDir, count: usize) -> std::path::PathBuf {
+    let sidecar_dir = temp_dir.path().join("sidecars");
+    fs::create_dir_all(&sidecar_dir).unwrap();
+    
+    for i in 0..count {
+        let image_path = temp_dir.path().join(format!("image_{:04}.jpg", i));
+        fs::write(&image_path, b"fake image data").unwrap();
+        
+        // Create sidecar with synthetic data (operation-agnostic)
+        let sidecar_data = json!({
+            "sidecar_info": {
+                "operation_type": format!("test_operation_{}", i % 5),
+                "created_at": "2024-12-19T10:30:00Z",
+                "image_path": image_path.to_string_lossy()
+            },
+            "data": {
+                "test_key": format!("value_{}", i),
+                "numbers": (0..100).collect::<Vec<u32>>(),
+                "nested": {
+                    "level1": {
+                        "level2": vec![1, 2, 3, 4, 5]
+                    }
+                }
+            }
+        });
+        
+        let sidecar_path = image_path.with_extension("json");
+        fs::write(&sidecar_path, serde_json::to_string_pretty(&sidecar_data).unwrap()).unwrap();
+    }
+    
+    temp_dir.path().to_path_buf()
+}
 
 /// Benchmark conversion performance between formats
 fn benchmark_conversion_performance(c: &mut Criterion) {
-    let rt = Runtime::new().unwrap();
-    let data_dir = Path::new("/tank/games/Game_04_153212-160200/");
     
-    // Only run if the data directory exists
-    if !data_dir.exists() {
-        println!("⚠️  Data directory not found: {:?}", data_dir);
-        return;
-    }
-
     let mut group = c.benchmark_group("conversion_performance");
     
     // Benchmark JSON to Binary conversion
     group.bench_function("json_to_binary", |b| {
-        b.to_async(&rt).iter(|| async {
-            let sidecar = ImageSidecar::new(None);
-            let result = sidecar.convert_directory_format(black_box(data_dir), SidecarFormat::Binary).await;
-            black_box(result)
+        let test_dir = create_test_sidecar_data(&TempDir::new().unwrap(), 50);
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        b.iter(|| {
+            rt.block_on(async {
+                let sidecar = ImageSidecar::new(None);
+                let result = sidecar.convert_directory_format(black_box(&test_dir), SidecarFormat::Binary).await;
+                black_box(result)
+            })
         })
     });
 
     // Benchmark JSON to Rkyv conversion
     group.bench_function("json_to_rkyv", |b| {
-        b.to_async(&rt).iter(|| async {
-            let sidecar = ImageSidecar::new(None);
-            let result = sidecar.convert_directory_format(black_box(data_dir), SidecarFormat::Rkyv).await;
-            black_box(result)
+        let test_dir = create_test_sidecar_data(&TempDir::new().unwrap(), 50);
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        b.iter(|| {
+            rt.block_on(async {
+                let sidecar = ImageSidecar::new(None);
+                let result = sidecar.convert_directory_format(black_box(&test_dir), SidecarFormat::Rkyv).await;
+                black_box(result)
+            })
         })
     });
 
@@ -57,31 +90,38 @@ fn benchmark_conversion_performance(c: &mut Criterion) {
 
 /// Benchmark reading performance for different formats
 fn benchmark_reading_performance(c: &mut Criterion) {
-    let rt = Runtime::new().unwrap();
-    let data_dir = Path::new("/tank/games/Game_04_153212-160200/");
     
-    if !data_dir.exists() {
-        println!("⚠️  Data directory not found: {:?}", data_dir);
-        return;
-    }
-
     let mut group = c.benchmark_group("reading_performance");
     
     // Benchmark JSON reading
     group.bench_function("read_json", |b| {
-        b.to_async(&rt).iter(|| async {
-            let sidecar = ImageSidecar::new(Some(16));
-            let result = sidecar.validate_sidecars(black_box(data_dir)).await;
-            black_box(result)
+        let test_dir = create_test_sidecar_data(&TempDir::new().unwrap(), 100);
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        b.iter(|| {
+            rt.block_on(async {
+                let sidecar = ImageSidecar::new(Some(16));
+                let result = sidecar.validate_sidecars(black_box(&test_dir)).await;
+                black_box(result)
+            })
         })
     });
 
     // Benchmark Binary reading (after conversion)
     group.bench_function("read_binary", |b| {
-        b.to_async(&rt).iter(|| async {
-            let sidecar = ImageSidecar::new(Some(16));
-            let result = sidecar.validate_sidecars(black_box(data_dir)).await;
-            black_box(result)
+        let test_dir = create_test_sidecar_data(&TempDir::new().unwrap(), 100);
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        let sidecar = ImageSidecar::new(None);
+        // Convert to binary first
+        rt.block_on(async {
+            let _ = sidecar.convert_directory_format(&test_dir, SidecarFormat::Binary).await;
+        });
+        
+        b.iter(|| {
+            rt.block_on(async {
+                let sidecar = ImageSidecar::new(Some(16));
+                let result = sidecar.validate_sidecars(black_box(&test_dir)).await;
+                black_box(result)
+            })
         })
     });
 
@@ -90,14 +130,7 @@ fn benchmark_reading_performance(c: &mut Criterion) {
 
 /// Benchmark parallel processing with different worker counts
 fn benchmark_parallel_processing(c: &mut Criterion) {
-    let rt = Runtime::new().unwrap();
-    let data_dir = Path::new("/tank/games/Game_04_153212-160200/");
     
-    if !data_dir.exists() {
-        println!("⚠️  Data directory not found: {:?}", data_dir);
-        return;
-    }
-
     let mut group = c.benchmark_group("parallel_processing");
     
     let worker_counts = vec![1, 2, 4, 8, 16, 32];
@@ -107,10 +140,14 @@ fn benchmark_parallel_processing(c: &mut Criterion) {
             BenchmarkId::new("validation", workers),
             &workers,
             |b, &workers| {
-                b.to_async(&rt).iter(|| async {
-                    let sidecar = ImageSidecar::new(Some(workers));
-                    let result = sidecar.validate_sidecars(black_box(data_dir)).await;
-                    black_box(result)
+                let test_dir = create_test_sidecar_data(&TempDir::new().unwrap(), 200);
+                let rt = tokio::runtime::Runtime::new().unwrap();
+                b.iter(|| {
+                    rt.block_on(async {
+                        let sidecar = ImageSidecar::new(Some(workers));
+                        let result = sidecar.validate_sidecars(black_box(&test_dir)).await;
+                        black_box(result)
+                    })
                 })
             },
         );
@@ -121,31 +158,32 @@ fn benchmark_parallel_processing(c: &mut Criterion) {
 
 /// Benchmark file size analysis
 fn benchmark_file_size_analysis(c: &mut Criterion) {
-    let rt = Runtime::new().unwrap();
-    let data_dir = Path::new("/tank/games/Game_04_153212-160200/");
     
-    if !data_dir.exists() {
-        println!("⚠️  Data directory not found: {:?}", data_dir);
-        return;
-    }
-
     let mut group = c.benchmark_group("file_size_analysis");
     
     // Benchmark format statistics
     group.bench_function("format_statistics", |b| {
-        b.to_async(&rt).iter(|| async {
-            let sidecar = ImageSidecar::new(None);
-            let result = sidecar.get_format_statistics(black_box(data_dir)).await;
-            black_box(result)
+        let test_dir = create_test_sidecar_data(&TempDir::new().unwrap(), 100);
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        b.iter(|| {
+            rt.block_on(async {
+                let sidecar = ImageSidecar::new(None);
+                let result = sidecar.get_format_statistics(black_box(&test_dir)).await;
+                black_box(result)
+            })
         })
     });
 
     // Benchmark general statistics
     group.bench_function("general_statistics", |b| {
-        b.to_async(&rt).iter(|| async {
-            let sidecar = ImageSidecar::new(None);
-            let result = sidecar.get_statistics(black_box(data_dir)).await;
-            black_box(result)
+        let test_dir = create_test_sidecar_data(&TempDir::new().unwrap(), 100);
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        b.iter(|| {
+            rt.block_on(async {
+                let sidecar = ImageSidecar::new(None);
+                let result = sidecar.get_statistics(black_box(&test_dir)).await;
+                black_box(result)
+            })
         })
     });
 
@@ -154,33 +192,27 @@ fn benchmark_file_size_analysis(c: &mut Criterion) {
 
 /// Benchmark serialization/deserialization performance
 fn benchmark_serialization_performance(c: &mut Criterion) {
-    use sportball_sidecar_rust::sidecar::formats::{FormatManager, SidecarFormat};
     use serde_json::json;
 
     let mut group = c.benchmark_group("serialization_performance");
     
-    // Create sample data
+    // Create sample data (operation-agnostic)
     let sample_data = json!({
         "sidecar_info": {
-            "operation_type": "face_detection",
+            "operation_type": "test_operation",
             "created_at": "2024-12-19T10:30:00Z",
             "image_path": "/path/to/image.jpg"
         },
-        "face_detection": {
-            "success": true,
-            "faces": [
-                {
-                    "bbox": {"x": 0.1, "y": 0.2, "width": 0.3, "height": 0.4},
-                    "confidence": 0.95,
-                    "landmarks": [[0.1, 0.2], [0.3, 0.4], [0.5, 0.6]],
-                    "encoding": vec![0.1; 128]
+        "data": {
+            "test_key": "test_value",
+            "numbers": (0..1000).collect::<Vec<u32>>(),
+            "nested": {
+                "level1": {
+                    "level2": {
+                        "array": vec![1, 2, 3, 4, 5],
+                        "string": "test string"
+                    }
                 }
-            ],
-            "metadata": {
-                "image_width": 1920,
-                "image_height": 1080,
-                "faces_found": 1,
-                "processing_time": 0.123
             }
         }
     });
@@ -190,7 +222,7 @@ fn benchmark_serialization_performance(c: &mut Criterion) {
     // Benchmark JSON serialization
     group.bench_function("json_serialize", |b| {
         b.iter(|| {
-            let serializer = format_manager.get_serializer(SidecarFormat::Json);
+            let serializer = format_manager.get_serializer(Format::Json);
             let result = serializer.serialize(black_box(&sample_data));
             black_box(result)
         })
@@ -198,7 +230,7 @@ fn benchmark_serialization_performance(c: &mut Criterion) {
 
     // Benchmark JSON deserialization
     group.bench_function("json_deserialize", |b| {
-        let serializer = format_manager.get_serializer(SidecarFormat::Json);
+        let serializer = format_manager.get_serializer(Format::Json);
         let json_bytes = serializer.serialize(&sample_data).unwrap();
         
         b.iter(|| {
@@ -210,7 +242,7 @@ fn benchmark_serialization_performance(c: &mut Criterion) {
     // Benchmark Binary serialization
     group.bench_function("binary_serialize", |b| {
         b.iter(|| {
-            let serializer = format_manager.get_serializer(SidecarFormat::Binary);
+            let serializer = format_manager.get_serializer(Format::Binary);
             let result = serializer.serialize(black_box(&sample_data));
             black_box(result)
         })
@@ -218,7 +250,7 @@ fn benchmark_serialization_performance(c: &mut Criterion) {
 
     // Benchmark Binary deserialization
     group.bench_function("binary_deserialize", |b| {
-        let serializer = format_manager.get_serializer(SidecarFormat::Binary);
+        let serializer = format_manager.get_serializer(Format::Binary);
         let binary_bytes = serializer.serialize(&sample_data).unwrap();
         
         b.iter(|| {
@@ -232,14 +264,7 @@ fn benchmark_serialization_performance(c: &mut Criterion) {
 
 /// Benchmark memory usage and allocation patterns
 fn benchmark_memory_usage(c: &mut Criterion) {
-    let rt = Runtime::new().unwrap();
-    let data_dir = Path::new("/tank/games/Game_04_153212-160200/");
     
-    if !data_dir.exists() {
-        println!("⚠️  Data directory not found: {:?}", data_dir);
-        return;
-    }
-
     let mut group = c.benchmark_group("memory_usage");
     
     // Benchmark with different worker counts to see memory scaling
@@ -250,10 +275,14 @@ fn benchmark_memory_usage(c: &mut Criterion) {
             BenchmarkId::new("memory_scaling", workers),
             &workers,
             |b, &workers| {
-                b.to_async(&rt).iter(|| async {
-                    let sidecar = ImageSidecar::new(Some(workers));
-                    let result = sidecar.validate_sidecars(black_box(data_dir)).await;
-                    black_box(result)
+                let test_dir = create_test_sidecar_data(&TempDir::new().unwrap(), 100);
+                let rt = tokio::runtime::Runtime::new().unwrap();
+                b.iter(|| {
+                    rt.block_on(async {
+                        let sidecar = ImageSidecar::new(Some(workers));
+                        let result = sidecar.validate_sidecars(black_box(&test_dir)).await;
+                        black_box(result)
+                    })
                 })
             },
         );
