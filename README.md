@@ -91,11 +91,11 @@ make test-integration
 ### Library Usage
 
 ```rust
-use sportball_sidecar_rust::SportballSidecar;
+use image_sidecar_rust::ImageSidecar;
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
-    let sidecar = SportballSidecar::new(Some(16));
+    let sidecar = ImageSidecar::new(Some(16));
     
     // Validate sidecar files
     let results = sidecar.validate_sidecars(&Path::new("/path/to/directory")).await?;
@@ -172,7 +172,7 @@ sportball-sidecar-rust/
 
 - **`SidecarManager`**: Core sidecar file management with symlink resolution
 - **`ParallelProcessor`**: High-performance parallel JSON validation using rayon
-- **`SportballSidecar`**: Main library interface combining manager and processor
+- **`ImageSidecar`**: Main library interface combining manager and processor
 - **CLI Interface**: Complete command-line tool with validate, stats, cleanup, export commands
 - **Type System**: Comprehensive type definitions for all sidecar operations
 - **Error Handling**: Robust error handling with fallback mechanisms

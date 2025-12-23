@@ -9,12 +9,12 @@ demonstrating the flexibility of the Rust implementation.
 import tempfile
 import os
 from pathlib import Path
-from sportball_sidecar_rust import SportballSidecar, OperationType
+from image_sidecar_rust import ImageSidecar, OperationType
 
 
 def create_test_files(num_files: int, temp_dir: str) -> list:
     """Create test files and return list of file paths."""
-    sidecar = SportballSidecar()
+    sidecar = ImageSidecar()
     file_paths = []
     
     for i in range(num_files):
@@ -48,7 +48,7 @@ def demonstrate_batch_processing():
         all_files = create_test_files(200, temp_dir)
         print(f"Created {len(all_files)} sidecar files")
         
-        sidecar = SportballSidecar(max_workers=16)
+        sidecar = ImageSidecar(max_workers=16)
         
         # Process files in batches
         batch_sizes = [10, 25, 50, 100]
@@ -106,7 +106,7 @@ def demonstrate_directory_processing():
             os.makedirs(os.path.join(temp_dir, subdir), exist_ok=True)
         
         # Create files in each subdirectory
-        sidecar = SportballSidecar()
+        sidecar = ImageSidecar()
         total_files = 0
         
         for i, subdir in enumerate(subdirs):
@@ -128,7 +128,7 @@ def demonstrate_directory_processing():
         print(f"Created {total_files} files across {len(subdirs)} subdirectories")
         
         # Process entire directory tree
-        sidecar = SportballSidecar(max_workers=16)
+        sidecar = ImageSidecar(max_workers=16)
         
         import time
         start_time = time.time()
@@ -154,7 +154,7 @@ def demonstrate_format_processing():
         print(f"\n📄 FORMAT PROCESSING DEMO")
         print("=" * 50)
         
-        sidecar = SportballSidecar()
+        sidecar = ImageSidecar()
         
         # Create files in different formats
         formats = ['json', 'binary', 'rkyv']
@@ -181,7 +181,7 @@ def demonstrate_format_processing():
         print(f"Created {len(formats) * files_per_format} files in {len(formats)} formats")
         
         # Process all formats in parallel
-        sidecar = SportballSidecar(max_workers=16)
+        sidecar = ImageSidecar(max_workers=16)
         
         import time
         start_time = time.time()

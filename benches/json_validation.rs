@@ -14,7 +14,7 @@
  */
 
 use criterion::{black_box, criterion_group, criterion_main, Criterion, BenchmarkId};
-use sportball_sidecar_rust::SportballSidecar;
+use image_sidecar_rust::ImageSidecar;
 use std::path::Path;
 use tempfile::TempDir;
 use std::fs;
@@ -72,7 +72,7 @@ fn benchmark_validation(c: &mut Criterion) {
             file_count,
             |b, _| {
                 b.to_async(tokio::runtime::Runtime::new().unwrap()).iter(|| async {
-                    let sidecar = SportballSidecar::new(Some(16));
+                    let sidecar = ImageSidecar::new(Some(16));
                     let result = sidecar.validate_sidecars(black_box(temp_dir.path())).await;
                     black_box(result)
                 })
@@ -95,7 +95,7 @@ fn benchmark_statistics(c: &mut Criterion) {
             file_count,
             |b, _| {
                 b.to_async(tokio::runtime::Runtime::new().unwrap()).iter(|| async {
-                    let sidecar = SportballSidecar::new(None);
+                    let sidecar = ImageSidecar::new(None);
                     let result = sidecar.get_statistics(black_box(temp_dir.path())).await;
                     black_box(result)
                 })

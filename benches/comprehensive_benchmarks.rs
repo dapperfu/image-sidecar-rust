@@ -14,7 +14,7 @@
  */
 
 use criterion::{black_box, criterion_group, criterion_main, Criterion, BenchmarkId, Throughput};
-use sportball_sidecar_rust::{SportballSidecar, SidecarFormat};
+use image_sidecar_rust::{ImageSidecar, SidecarFormat};
 use std::path::Path;
 use std::sync::Arc;
 use tokio::runtime::Runtime;
@@ -37,7 +37,7 @@ fn benchmark_conversion_performance(c: &mut Criterion) {
     // Benchmark JSON to Binary conversion
     group.bench_function("json_to_binary", |b| {
         b.to_async(&rt).iter(|| async {
-            let sidecar = SportballSidecar::new(None);
+            let sidecar = ImageSidecar::new(None);
             let result = sidecar.convert_directory_format(black_box(data_dir), SidecarFormat::Binary).await;
             black_box(result)
         })
@@ -46,7 +46,7 @@ fn benchmark_conversion_performance(c: &mut Criterion) {
     // Benchmark JSON to Rkyv conversion
     group.bench_function("json_to_rkyv", |b| {
         b.to_async(&rt).iter(|| async {
-            let sidecar = SportballSidecar::new(None);
+            let sidecar = ImageSidecar::new(None);
             let result = sidecar.convert_directory_format(black_box(data_dir), SidecarFormat::Rkyv).await;
             black_box(result)
         })
@@ -70,7 +70,7 @@ fn benchmark_reading_performance(c: &mut Criterion) {
     // Benchmark JSON reading
     group.bench_function("read_json", |b| {
         b.to_async(&rt).iter(|| async {
-            let sidecar = SportballSidecar::new(Some(16));
+            let sidecar = ImageSidecar::new(Some(16));
             let result = sidecar.validate_sidecars(black_box(data_dir)).await;
             black_box(result)
         })
@@ -79,7 +79,7 @@ fn benchmark_reading_performance(c: &mut Criterion) {
     // Benchmark Binary reading (after conversion)
     group.bench_function("read_binary", |b| {
         b.to_async(&rt).iter(|| async {
-            let sidecar = SportballSidecar::new(Some(16));
+            let sidecar = ImageSidecar::new(Some(16));
             let result = sidecar.validate_sidecars(black_box(data_dir)).await;
             black_box(result)
         })
@@ -108,7 +108,7 @@ fn benchmark_parallel_processing(c: &mut Criterion) {
             &workers,
             |b, &workers| {
                 b.to_async(&rt).iter(|| async {
-                    let sidecar = SportballSidecar::new(Some(workers));
+                    let sidecar = ImageSidecar::new(Some(workers));
                     let result = sidecar.validate_sidecars(black_box(data_dir)).await;
                     black_box(result)
                 })
@@ -134,7 +134,7 @@ fn benchmark_file_size_analysis(c: &mut Criterion) {
     // Benchmark format statistics
     group.bench_function("format_statistics", |b| {
         b.to_async(&rt).iter(|| async {
-            let sidecar = SportballSidecar::new(None);
+            let sidecar = ImageSidecar::new(None);
             let result = sidecar.get_format_statistics(black_box(data_dir)).await;
             black_box(result)
         })
@@ -143,7 +143,7 @@ fn benchmark_file_size_analysis(c: &mut Criterion) {
     // Benchmark general statistics
     group.bench_function("general_statistics", |b| {
         b.to_async(&rt).iter(|| async {
-            let sidecar = SportballSidecar::new(None);
+            let sidecar = ImageSidecar::new(None);
             let result = sidecar.get_statistics(black_box(data_dir)).await;
             black_box(result)
         })
@@ -251,7 +251,7 @@ fn benchmark_memory_usage(c: &mut Criterion) {
             &workers,
             |b, &workers| {
                 b.to_async(&rt).iter(|| async {
-                    let sidecar = SportballSidecar::new(Some(workers));
+                    let sidecar = ImageSidecar::new(Some(workers));
                     let result = sidecar.validate_sidecars(black_box(data_dir)).await;
                     black_box(result)
                 })

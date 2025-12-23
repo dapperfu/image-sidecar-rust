@@ -10,12 +10,12 @@ import time
 import tempfile
 import os
 from pathlib import Path
-from sportball_sidecar_rust import SportballSidecar, OperationType, SidecarFormat
+from image_sidecar_rust import ImageSidecar, OperationType, SidecarFormat
 
 
 def create_test_data(num_files: int, temp_dir: str) -> None:
     """Create test sidecar files for benchmarking."""
-    sidecar = SportballSidecar()
+    sidecar = ImageSidecar()
     
     print(f"Creating {num_files} test sidecar files...")
     start_time = time.time()
@@ -68,7 +68,7 @@ def benchmark_parallel_operations(num_files: int) -> None:
         
         for workers in worker_counts:
             print(f"\n--- Testing with {workers} workers ---")
-            sidecar = SportballSidecar(max_workers=workers)
+            sidecar = ImageSidecar(max_workers=workers)
             
             # Benchmark validation
             start_time = time.time()
@@ -107,7 +107,7 @@ def demonstrate_format_conversion(num_files: int) -> None:
         print(f"PARALLEL FORMAT CONVERSION DEMO ({num_files} files)")
         print(f"{'='*60}")
         
-        sidecar = SportballSidecar(max_workers=16)
+        sidecar = ImageSidecar(max_workers=16)
         
         # Get initial format statistics
         initial_stats = sidecar.get_format_statistics(temp_dir)
@@ -143,7 +143,7 @@ def demonstrate_batch_operations() -> None:
         print("BATCH OPERATIONS DEMO")
         print(f"{'='*60}")
         
-        sidecar = SportballSidecar(max_workers=16)
+        sidecar = ImageSidecar(max_workers=16)
         
         # Find all sidecar files
         all_sidecars = sidecar.find_sidecars(temp_dir)
