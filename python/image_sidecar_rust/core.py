@@ -38,7 +38,21 @@ class SidecarFormat:
 
 
 class OperationType:
-    """Enumeration of supported operation types."""
+    """Operation-agnostic operation type wrapper.
+    
+    Sidecars are operation-agnostic and can store any dictionary data with any key.
+    This class accepts any operation string identifier.
+    
+    Common operation identifiers (for reference):
+    - "face_detection"
+    - "object_detection"
+    - "ball_detection"
+    - "quality_assessment"
+    - "game_detection"
+    - "yolov8"
+    
+    But any string is valid - sidecars are not restricted to these operations.
+    """
     
     FACE_DETECTION = "face_detection"
     OBJECT_DETECTION = "object_detection"
@@ -48,17 +62,13 @@ class OperationType:
     YOLOV8 = "yolov8"
     
     def __init__(self, operation_str: str) -> None:
-        """Initialize with operation string.
+        """Initialize with any operation string.
         
         Args:
-            operation_str: Operation string
+            operation_str: Any operation string identifier. Sidecars are
+                operation-agnostic and accept any string.
         """
-        operation_str = operation_str.lower()
-        if operation_str not in [
-            self.FACE_DETECTION, self.OBJECT_DETECTION, self.BALL_DETECTION,
-            self.QUALITY_ASSESSMENT, self.GAME_DETECTION, self.YOLOV8
-        ]:
-            raise ValueError(f"Unknown operation: {operation_str}")
+        # Accept any string - sidecars are operation-agnostic
         self._operation = operation_str
     
     def __str__(self) -> str:
@@ -205,10 +215,13 @@ class ImageSidecar:
     ) -> Dict[str, Any]:
         """Create a new sidecar file.
         
+        Sidecars are operation-agnostic and can store any dictionary data with any keys.
+        The operation parameter is used for metadata/identification purposes only.
+        
         Args:
             image_path: Path to the image file
-            operation: Operation type (string or OperationType enum)
-            data: Data to store in the sidecar file
+            operation: Operation identifier (any string). Can be a string or OperationType.
+            data: Data to store in the sidecar file (any dictionary structure)
             
         Returns:
             Dictionary with sidecar info

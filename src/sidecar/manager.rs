@@ -25,10 +25,10 @@ use walkdir::WalkDir;
 use chrono::Utc;
 use serde_json::Value;
 
-/// Core sidecar manager for handling sidecar files in multiple formats
+/// Core sidecar manager for handling sidecar files in multiple formats.
+/// Sidecars are operation-agnostic and can store any dictionary data with any key.
 pub struct SidecarManager {
     image_extensions: Vec<String>,
-    operation_mapping: HashMap<String, OperationType>,
     format_manager: FormatManager,
     default_format: SidecarFormat,
 }
@@ -36,20 +36,11 @@ pub struct SidecarManager {
 impl SidecarManager {
     /// Create a new SidecarManager instance
     pub fn new() -> Self {
-        let mut operation_mapping = HashMap::new();
-        operation_mapping.insert("Face_detector".to_string(), OperationType::FaceDetection);
-        operation_mapping.insert("Object_detector".to_string(), OperationType::ObjectDetection);
-        operation_mapping.insert("Ball_detector".to_string(), OperationType::BallDetection);
-        operation_mapping.insert("Quality_assessor".to_string(), OperationType::QualityAssessment);
-        operation_mapping.insert("Game_detector".to_string(), OperationType::GameDetection);
-        operation_mapping.insert("yolov8".to_string(), OperationType::Yolov8);
-
         Self {
             image_extensions: vec![
                 "jpg".to_string(), "jpeg".to_string(), "png".to_string(),
                 "tiff".to_string(), "bmp".to_string(), "webp".to_string()
             ],
-            operation_mapping,
             format_manager: FormatManager::new(),
             default_format: SidecarFormat::default(),
         }
@@ -121,31 +112,40 @@ impl SidecarManager {
         Ok(sidecars)
     }
 
-    /// Create a new sidecar file for an image using the default format
+    /// Create a new sidecar file for an image using the default format.
+    /// Sidecars are operation-agnostic - the operation is just metadata.
+    /// The data can be any dictionary structure with any keys.
     pub async fn create_sidecar(
         &self,
         image_path: &Path,
-        operation: OperationType,
+        operation: impl Into<OperationType>,
         data: Value,
     ) -> Result<SidecarInfo> {
-        self.create_sidecar_with_format(image_path, operation, data, self.default_format).await
+        self.create_sidecar_with_format(image_path, operation.into(), data, self.default_format).await
     }
 
-    /// Create a new sidecar file for an image with a specific format
+    /// Create a new sidecar file for an image with a specific format.
+    /// Sidecars are operation-agnostic - the operation is just metadata.
+    /// The data can be any dictionary structure with any keys.
     pub async fn create_sidecar_with_format(
         &self,
         image_path: &Path,
-        operation: OperationType,
+        operation: impl Into<OperationType>,
         data: Value,
         format: SidecarFormat,
     ) -> Result<SidecarInfo> {
         // Resolve symlink if needed
         let (actual_image_path, symlink_info) = self.resolve_symlink(image_path).await?;
 
+        // Convert operation to OperationType if needed
+        let operation = operation.into();
+
         // Create sidecar path next to actual image with the specified format
         let sidecar_path = actual_image_path.with_extension(format.extension());
 
         // Add metadata to data
+        // Sidecars are operation-agnostic - we store the operation as metadata
+        // but the actual data can be any dictionary with any keys
         let mut enhanced_data = serde_json::Map::new();
         enhanced_data.insert("sidecar_info".to_string(), serde_json::json!({
             "operation_type": operation.as_str(),
@@ -154,6 +154,7 @@ impl SidecarManager {
             "symlink_path": image_path.to_string_lossy(),
             "symlink_info": symlink_info
         }));
+        // Store the actual data - can be any dictionary structure
         enhanced_data.insert("data".to_string(), data);
 
         // Serialize using the specified format
@@ -327,28 +328,35 @@ impl SidecarManager {
         }
     }
 
+    /// Detect operation type from sidecar data.
+    /// Sidecars are operation-agnostic - this extracts the operation identifier
+    /// from the sidecar data (either from sidecar_info.operation_type or from
+    /// the first top-level key that isn't "sidecar_info" or "data").
     async fn detect_operation_type(&self, sidecar_path: &Path) -> Result<OperationType> {
         match self.load_sidecar_data(sidecar_path).await {
             Ok(data) => {
-                // Check for sidecar_info structure
+                // First, check for sidecar_info structure
                 if let Some(sidecar_info) = data.get("sidecar_info") {
                     if let Some(operation_str) = sidecar_info.get("operation_type").and_then(|v| v.as_str()) {
                         return Ok(OperationType::from_str(operation_str));
                     }
                 }
 
-                // Check for detector-specific keys
+                // If no sidecar_info, try to extract from top-level keys
+                // Skip metadata keys and use the first meaningful key as operation identifier
                 if let Some(obj) = data.as_object() {
-                    for (key, operation_type) in &self.operation_mapping {
-                        if obj.contains_key(key) {
-                            return Ok(operation_type.clone());
+                    for (key, _) in obj {
+                        // Skip metadata keys
+                        if key != "sidecar_info" && key != "data" {
+                            return Ok(OperationType::from_str(key));
                         }
                     }
                 }
 
-                Ok(OperationType::Unknown)
+                // Default to "unknown" if we can't determine
+                Ok(OperationType::from_str("unknown"))
             }
-            Err(_) => Ok(OperationType::Unknown),
+            Err(_) => Ok(OperationType::from_str("unknown")),
         }
     }
 

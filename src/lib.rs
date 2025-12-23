@@ -65,14 +65,16 @@ impl ImageSidecar {
         self.manager.find_all_sidecars(directory).await
     }
     
-    /// Create a new sidecar file
+    /// Create a new sidecar file.
+    /// Sidecars are operation-agnostic - the operation parameter is just metadata.
+    /// The data can be any dictionary structure with any keys.
     pub async fn create_sidecar(
         &self,
         image_path: &Path,
-        operation: OperationType,
+        operation: impl Into<OperationType>,
         data: serde_json::Value,
     ) -> Result<SidecarInfo> {
-        self.manager.create_sidecar(image_path, operation, data).await
+        self.manager.create_sidecar(image_path, operation.into(), data).await
     }
     
     /// Clean up orphaned sidecar files
@@ -116,7 +118,7 @@ mod tests {
         let sidecar = ImageSidecar::new(None);
         let data = serde_json::json!({"test": "data"});
         
-        let result = sidecar.create_sidecar(&image_path, OperationType::FaceDetection, data).await;
+        let result = sidecar.create_sidecar(&image_path, "face_detection", data).await;
         assert!(result.is_ok());
         
         let sidecar_info = result.unwrap();
@@ -140,7 +142,7 @@ mod tests {
             }
         });
         
-        let result = sidecar.create_sidecar(&image_path, OperationType::FaceDetection, data).await;
+        let result = sidecar.create_sidecar(&image_path, "face_detection", data).await;
         assert!(result.is_ok());
         
         let sidecar_info = result.unwrap();

@@ -19,40 +19,49 @@ use std::path::PathBuf;
 use chrono::{DateTime, Utc};
 use uuid::Uuid;
 
+/// Operation-agnostic operation type - accepts any string.
+/// Sidecars can store any dictionary data with any key.
+/// This type is used for metadata/identification purposes only.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Hash)]
-pub enum OperationType {
-    FaceDetection,
-    ObjectDetection,
-    BallDetection,
-    QualityAssessment,
-    GameDetection,
-    Yolov8,
-    Unknown,
+pub struct OperationType {
+    operation: String,
 }
 
 impl OperationType {
-    pub fn as_str(&self) -> &'static str {
-        match self {
-            OperationType::FaceDetection => "face_detection",
-            OperationType::ObjectDetection => "object_detection",
-            OperationType::BallDetection => "ball_detection",
-            OperationType::QualityAssessment => "quality_assessment",
-            OperationType::GameDetection => "game_detection",
-            OperationType::Yolov8 => "yolov8",
-            OperationType::Unknown => "unknown",
+    /// Create a new OperationType from any string.
+    /// Sidecars are operation-agnostic and accept any operation identifier.
+    pub fn new(operation: impl Into<String>) -> Self {
+        Self {
+            operation: operation.into(),
         }
     }
     
+    /// Get the operation string.
+    pub fn as_str(&self) -> &str {
+        &self.operation
+    }
+    
+    /// Create from a string (for backward compatibility).
     pub fn from_str(s: &str) -> Self {
-        match s {
-            "face_detection" => OperationType::FaceDetection,
-            "object_detection" => OperationType::ObjectDetection,
-            "ball_detection" => OperationType::BallDetection,
-            "quality_assessment" => OperationType::QualityAssessment,
-            "game_detection" => OperationType::GameDetection,
-            "yolov8" => OperationType::Yolov8,
-            _ => OperationType::Unknown,
-        }
+        Self::new(s)
+    }
+}
+
+impl From<String> for OperationType {
+    fn from(operation: String) -> Self {
+        Self::new(operation)
+    }
+}
+
+impl From<&str> for OperationType {
+    fn from(operation: &str) -> Self {
+        Self::new(operation)
+    }
+}
+
+impl std::fmt::Display for OperationType {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", self.operation)
     }
 }
 

@@ -96,7 +96,8 @@ impl PyImageSidecar {
             .map_err(|e| PyRuntimeError::new_err(format!("Invalid JSON: {}", e)))?;
         
         let sidecar_info = self.runtime.block_on(async {
-            self.inner.create_sidecar(path, operation.into(), json_value).await
+            let op: OperationType = operation.into();
+            self.inner.create_sidecar(path, op, json_value).await
         }).map_err(|e| PyRuntimeError::new_err(format!("Sidecar creation failed: {}", e)))?;
         
         Ok(PySidecarInfo::from(sidecar_info))
@@ -205,17 +206,12 @@ impl From<PyOperationType> for OperationType {
 
 #[pymethods]
 impl PyOperationType {
+    /// Create a new OperationType from any string.
+    /// Sidecars are operation-agnostic and accept any operation identifier.
     #[new]
     pub fn new(op_str: &str) -> PyResult<Self> {
-        let op = match op_str.to_lowercase().as_str() {
-            "face_detection" => OperationType::FaceDetection,
-            "object_detection" => OperationType::ObjectDetection,
-            "ball_detection" => OperationType::BallDetection,
-            "quality_assessment" => OperationType::QualityAssessment,
-            "game_detection" => OperationType::GameDetection,
-            "yolov8" => OperationType::Yolov8,
-            _ => return Err(PyRuntimeError::new_err(format!("Unknown operation: {}", op_str))),
-        };
+        // Accept any string - sidecars are operation-agnostic
+        let op = OperationType::from_str(op_str);
         Ok(Self { inner: op })
     }
     

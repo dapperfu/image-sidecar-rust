@@ -272,28 +272,25 @@ impl ParallelProcessor {
         None
     }
 
+    /// Extract operation type from sidecar data.
+    /// Sidecars are operation-agnostic - this extracts the operation identifier
+    /// from the sidecar data (either from sidecar_info.operation_type or from
+    /// the first top-level key that isn't "sidecar_info" or "data").
     fn extract_operation_type(&self, data: &serde_json::Value) -> Option<OperationType> {
-        // Check sidecar_info structure
+        // First, check for sidecar_info structure
         if let Some(sidecar_info) = data.get("sidecar_info") {
             if let Some(operation_str) = sidecar_info.get("operation_type").and_then(|v| v.as_str()) {
                 return Some(OperationType::from_str(operation_str));
             }
         }
 
-        // Check for detector-specific keys
-        let operation_mapping = [
-            ("Face_detector", OperationType::FaceDetection),
-            ("Object_detector", OperationType::ObjectDetection),
-            ("Ball_detector", OperationType::BallDetection),
-            ("Quality_assessor", OperationType::QualityAssessment),
-            ("Game_detector", OperationType::GameDetection),
-            ("yolov8", OperationType::Yolov8),
-        ];
-
+        // If no sidecar_info, try to extract from top-level keys
+        // Skip metadata keys and use the first meaningful key as operation identifier
         if let Some(obj) = data.as_object() {
-            for (key, operation_type) in &operation_mapping {
-                if obj.contains_key(*key) {
-                    return Some(operation_type.clone());
+            for (key, _) in obj {
+                // Skip metadata keys
+                if key != "sidecar_info" && key != "data" {
+                    return Some(OperationType::from_str(key));
                 }
             }
         }

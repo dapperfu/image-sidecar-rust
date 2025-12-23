@@ -46,7 +46,9 @@ impl SidecarOperations {
         Ok(())
     }
 
-    /// Merge data with existing sidecar file
+    /// Merge data with existing sidecar file.
+    /// Sidecars are operation-agnostic - the operation_type is just metadata.
+    /// The actual data can be any dictionary structure.
     pub async fn merge_data(
         sidecar_path: &Path,
         operation_type: &OperationType,
@@ -58,9 +60,23 @@ impl SidecarOperations {
             Value::Object(serde_json::Map::new())
         };
 
-        // Merge the new data
+        // Merge the new data - sidecars can store any dictionary data
         if let Some(obj) = existing_data.as_object_mut() {
-            obj.insert(operation_type.as_str().to_string(), new_data.clone());
+            // Store data under the operation key (or merge into existing data structure)
+            if let Some(data_obj) = obj.get_mut("data") {
+                // Merge into existing data
+                if let (Some(existing_obj), Some(new_obj)) = (data_obj.as_object_mut(), new_data.as_object()) {
+                    for (key, value) in new_obj {
+                        existing_obj.insert(key.clone(), value.clone());
+                    }
+                } else {
+                    // Replace if not both objects
+                    obj.insert("data".to_string(), new_data.clone());
+                }
+            } else {
+                // No existing data, create new
+                obj.insert("data".to_string(), new_data.clone());
+            }
 
             // Update sidecar_info if it exists, otherwise create new
             if let Some(sidecar_info) = obj.get_mut("sidecar_info") {
@@ -185,29 +201,25 @@ impl SidecarOperations {
         None
     }
 
-    /// Extract operation type from JSON data
+    /// Extract operation type from JSON data.
+    /// Sidecars are operation-agnostic - this extracts the operation identifier
+    /// from the sidecar data (either from sidecar_info.operation_type or from
+    /// the first top-level key that isn't "sidecar_info" or "data").
     fn extract_operation_type(data: &Value) -> Option<OperationType> {
-        // Check sidecar_info structure
+        // First, check for sidecar_info structure
         if let Some(sidecar_info) = data.get("sidecar_info") {
             if let Some(operation_str) = sidecar_info.get("operation_type").and_then(|v| v.as_str()) {
                 return Some(OperationType::from_str(operation_str));
             }
         }
 
-        // Check for detector-specific keys
-        let operation_mapping = [
-            ("Face_detector", OperationType::FaceDetection),
-            ("Object_detector", OperationType::ObjectDetection),
-            ("Ball_detector", OperationType::BallDetection),
-            ("Quality_assessor", OperationType::QualityAssessment),
-            ("Game_detector", OperationType::GameDetection),
-            ("yolov8", OperationType::Yolov8),
-        ];
-
+        // If no sidecar_info, try to extract from top-level keys
+        // Skip metadata keys and use the first meaningful key as operation identifier
         if let Some(obj) = data.as_object() {
-            for (key, operation_type) in &operation_mapping {
-                if obj.contains_key(*key) {
-                    return Some(operation_type.clone());
+            for (key, _) in obj {
+                // Skip metadata keys
+                if key != "sidecar_info" && key != "data" {
+                    return Some(OperationType::from_str(key));
                 }
             }
         }
